@@ -1,0 +1,273 @@
+package br.com.medicalfield.api;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.util.*;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import br.com.medicalfield.api.entity.*;
+import br.com.medicalfield.api.repository.*;
+import br.com.medicalfield.api.security.TokenService;
+import br.com.medicalfield.api.service.JsonService;
+
+@SpringBootTest(properties={
+    "spring.datasource.url=jdbc:h2:mem:camadas;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop",
+    "spring.jpa.open-in-view=false", "app.jwt.key-directory=target/chaves-teste", "app.bootstrap.credential=", "app.bootstrap.password=",
+    "app.local-demo.enabled=false"})
+@AutoConfigureMockMvc
+class ApiCamadasTests {
+    @Autowired MockMvc mvc;
+    @Autowired JsonService json;
+    @Autowired PasswordEncoder encoder;
+    @Autowired TokenService tokens;
+    @Autowired ProfissionalRepository profissionais;
+    @Autowired PessoaRepository pessoas;
+    @Autowired ProntuarioRepository prontuarios;
+    @Autowired AtendimentoRepository atendimentos;
+    @Autowired MedicamentoRepository medicamentos;
+    @Autowired LogAcessoRepository logs;
+    @Autowired LogOfflineRepository logsOffline;
+    @Autowired AuditoriaClinicaRepository auditorias;
+    @Autowired OperacaoProcessadaRepository operacoes;
+    String token, tokenAdmin;
+    @BeforeEach void preparar() {
+        logsOffline.deleteAll(); logs.deleteAll(); auditorias.deleteAll(); operacoes.deleteAll();
+        atendimentos.deleteAll(); prontuarios.deleteAll(); pessoas.deleteAll(); medicamentos.deleteAll(); profissionais.deleteAll();
+        String hash=encoder.encode("senha-exclusiva-teste");
+        Profissional profissional=new Profissional(); profissional.setNome("Profissional fictício"); profissional.setTipoCredencial("COREN");
+        profissional.setCredencial("COREN-TESTE"); profissional.setSenhaHash(hash); profissional=profissionais.saveAndFlush(profissional);
+        Profissional admin=new Profissional(); admin.setNome("Administrador fictício"); admin.setTipoCredencial("SOCORRISTA");
+        admin.setCredencial("ADMIN-TESTE"); admin.setSenhaHash(hash); admin.setAdministrador(true); admin=profissionais.saveAndFlush(admin);
+        token=tokens.issue(profissional); tokenAdmin=tokens.issue(admin);
+    }
+    String corpo(Object valor) { return json.escrever(valor); }
+    Map<String,Object> pessoa(UUID id,String nome) { return Map.of("id",id,"nome",nome); }
+    org.springframework.test.web.servlet.ResultActions criarPessoa(UUID id,UUID chave,String nome) throws Exception {
+        return mvc.perform(post("/pessoa").header("Authorization","Bearer "+token).header("Idempotency-Key",chave)
+            .contentType("application/json").content(corpo(pessoa(id,nome))));
+    }
+    @Test void loginNaoDevolveSenhaEPermiteConsultarPerfil() throws Exception {
+        var resposta=mvc.perform(post("/auth/login").contentType("application/json")
+            .content(corpo(Map.of("credencial","coren-teste","senha","senha-exclusiva-teste"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profissional.senhaHash").doesNotExist()).andReturn();
+        String novoToken=json.ler(resposta.getResponse().getContentAsString()).get("token").asText();
+        mvc.perform(get("/auth/me").header("Authorization","Bearer "+novoToken)).andExpect(status().isOk()).andExpect(jsonPath("$.credencial").value("COREN-TESTE"));
+    }
+    @Test void acessoSemLoginESenhaIncorretaGeram401EAuditoria() throws Exception {
+        mvc.perform(get("/pessoa")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").contentType("application/json").content(corpo(Map.of("credencial","COREN-TESTE","senha","incorreta"))))
+            .andExpect(status().isUnauthorized());
+        assertEquals(2,logs.findAll().stream().filter(l->l.getStatusCode()==401).count());
+    }
+    @Test void usuarioComumNaoCadastraProfissional() throws Exception {
+        mvc.perform(post("/profissional").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(corpo(Map.of("nome","Outro profissional","tipoCredencial","CRM","credencial","CRM-TESTE","senha","senha-apenas-teste"))))
+            .andExpect(status().isForbidden());
+    }
+    @Test void tokenAlteradoEProfissionalDesativadoSaoRecusados() throws Exception {
+        String[] partes=token.split("\\."); partes[2]=(partes[2].startsWith("A")?"B":"A")+partes[2].substring(1);
+        mvc.perform(get("/pessoa").header("Authorization","Bearer "+String.join(".",partes))).andExpect(status().isUnauthorized());
+        var profissional=profissionais.findByCredencial("COREN-TESTE").orElseThrow(); profissional.setAtivo(false); profissionais.saveAndFlush(profissional);
+        mvc.perform(get("/pessoa").header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
+    }
+    @Test void criarEConsultarPessoaUsaEntityRepositoryServiceController() throws Exception {
+        UUID id=UUID.randomUUID();
+        criarPessoa(id,UUID.randomUUID(),"Paciente fictício").andExpect(status().isCreated()).andExpect(jsonPath("$.versao").value(0));
+        mvc.perform(get("/pessoa/"+id).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Paciente fictício"));
+        assertEquals(1,auditorias.count());
+    }
+    @Test void repeticaoNaoDuplicaEChaveNaoPodeMudarConteudo() throws Exception {
+        UUID id=UUID.randomUUID(),chave=UUID.randomUUID();
+        criarPessoa(id,chave,"Paciente fictício").andExpect(status().isCreated());
+        criarPessoa(id,chave,"Paciente fictício").andExpect(status().isCreated());
+        criarPessoa(id,chave,"Outro nome").andExpect(status().isConflict());
+        assertEquals(1,pessoas.count()); assertEquals(1,auditorias.count());
+    }
+    @Test void atualizacaoComVersaoAntigaNaoSobrescreveDados() throws Exception {
+        UUID id=UUID.randomUUID(); criarPessoa(id,UUID.randomUUID(),"Nome inicial").andExpect(status().isCreated());
+        mvc.perform(put("/pessoa/"+id).header("Authorization","Bearer "+token).header("Idempotency-Key",UUID.randomUUID())
+            .contentType("application/json").content(corpo(Map.of("nome","Nome novo","versao",0))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.versao").value(1));
+        mvc.perform(put("/pessoa/"+id).header("Authorization","Bearer "+token).header("Idempotency-Key",UUID.randomUUID())
+            .contentType("application/json").content(corpo(Map.of("nome","Versão antiga","versao",0))))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.registroAtual.versao").value(1));
+        assertEquals("Nome novo",pessoas.findById(id).orElseThrow().getNome());
+    }
+    @Test void sincronizaPessoaProntuarioAtendimentoSemDuplicarEComAtorAutenticado() throws Exception {
+        UUID pessoa=UUID.randomUUID(),prontuario=UUID.randomUUID(),atendimento=UUID.randomUUID();
+        List<?> lote=List.of(
+            Map.of("operacaoId",UUID.randomUUID(),"tipo","PESSOA","id",pessoa,"dados",Map.of("nome","Pessoa fictícia")),
+            Map.of("operacaoId",UUID.randomUUID(),"tipo","PRONTUARIO","id",prontuario,"dados",Map.of("pessoaId",pessoa,"alergias","Não informadas","historico","Não informado")),
+            Map.of("operacaoId",UUID.randomUUID(),"tipo","ATENDIMENTO","id",atendimento,"dados",Map.of("prontuarioId",prontuario,"ocorridoEm","2026-01-01T10:00:00Z","glasgow",15,"protocoloTriagem","START","classificacao","VERDE","observacoes","Caso fictício")));
+        for(int i=0;i<2;i++) mvc.perform(post("/sync").header("Authorization","Bearer "+token).contentType("application/json").content(corpo(Map.of("operacoes",lote))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[2].status").value("SINCRONIZADO"));
+        assertEquals(1,atendimentos.count()); assertEquals(3,auditorias.count());
+        assertEquals("COREN-TESTE",atendimentos.findById(atendimento).orElseThrow().getProfissional().getCredencial());
+        mvc.perform(get("/sync").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.pessoas[0].id").value(pessoa.toString()));
+        mvc.perform(get("/atendimento/"+pessoa).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$[0].profissional.senhaHash").doesNotExist());
+        var login=mvc.perform(post("/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+            .param("username","ADMIN-TESTE").param("password","senha-exclusiva-teste")).andExpect(status().is3xxRedirection()).andReturn();
+        var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+        mvc.perform(get("/portal/atendimento/"+atendimento).session(session)).andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("Caso fictício")));
+    }
+    @Test void falhaEmUmaOperacaoNaoImpedeAsOutras() throws Exception {
+        var lote=List.of(
+            Map.of("operacaoId",UUID.randomUUID(),"tipo","PRONTUARIO","id",UUID.randomUUID(),"dados",Map.of("pessoaId",UUID.randomUUID(),"alergias","","historico","")),
+            Map.of("operacaoId",UUID.randomUUID(),"tipo","PESSOA","id",UUID.randomUUID(),"dados",Map.of("nome","Pessoa fictícia")));
+        mvc.perform(post("/sync").header("Authorization","Bearer "+token).contentType("application/json").content(corpo(Map.of("operacoes",lote))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("ERRO")).andExpect(jsonPath("$[1].status").value("SINCRONIZADO"));
+        assertEquals(1,operacoes.count());
+    }
+    @Test void logsOfflineRepetidosNaoSaoDuplicados() throws Exception {
+        var lote=Map.of("eventos",List.of(Map.of("eventoId",UUID.randomUUID(),"ocorridoEm","2026-01-01T10:00:00Z","acao","REGISTRAR_ATENDIMENTO")));
+        mvc.perform(post("/log").header("Authorization","Bearer "+token).contentType("application/json").content(corpo(lote))).andExpect(status().isOk()).andExpect(jsonPath("$.recebidos").value(1));
+        mvc.perform(post("/log").header("Authorization","Bearer "+token).contentType("application/json").content(corpo(lote))).andExpect(status().isOk()).andExpect(jsonPath("$.repetidos").value(1));
+    }
+    @Test void validacoesRetornam400() throws Exception {
+        criarPessoa(UUID.randomUUID(),UUID.randomUUID()," ").andExpect(status().isBadRequest());
+        mvc.perform(post("/pessoa").header("Authorization","Bearer "+token).contentType("application/json").content(corpo(Map.of("nome","Teste"))))
+            .andExpect(status().isBadRequest());
+    }
+    @Test void reenviosSimultaneosGeramUmRegistro() throws Exception {
+        UUID id=UUID.randomUUID(),chave=UUID.randomUUID();
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            List<java.util.concurrent.Callable<Integer>> chamadas=new ArrayList<>();
+            for(int i=0;i<4;i++) chamadas.add(()->criarPessoa(id,chave,"Pessoa fictícia").andReturn().getResponse().getStatus());
+            for(var resposta:executor.invokeAll(chamadas)) assertEquals(201,resposta.get());
+        }
+        assertEquals(1,pessoas.count()); assertEquals(1,auditorias.count());
+    }
+    @Test void portalTemLoginConsultaEProtecaoCsrf() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Acessar o portal")));
+        var login=mvc.perform(post("/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+            .param("username","ADMIN-TESTE").param("password","senha-exclusiva-teste"))
+            .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/portal")).andReturn();
+        var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+        mvc.perform(get("/portal").session(session)).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Painel de atendimentos")));
+        mvc.perform(post("/logout").session(session)).andExpect(status().isForbidden());
+        mvc.perform(post("/logout").session(session).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+            .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?saiu"));
+    }
+    @Autowired RegraSegurancaRepository regras;
+
+    Map<String, Object> criarProntuario() throws Exception {
+        UUID pessoa = UUID.randomUUID();
+        UUID prontuario = UUID.randomUUID();
+        criarPessoa(pessoa, UUID.randomUUID(), "Paciente de demonstração").andExpect(status().isCreated());
+        mvc.perform(post("/prontuario").header("Authorization", "Bearer " + token)
+            .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json")
+            .content(corpo(Map.of("id", prontuario, "pessoaId", pessoa, "alergias", "Não informadas", "historico", "Demonstração"))))
+            .andExpect(status().isCreated());
+        return new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "prontuarioId", prontuario,
+            "ocorridoEm", "2026-11-10T12:00:00Z", "glasgow", 15, "protocoloTriagem", "START",
+            "classificacao", "VERDE", "observacoes", "Atendimento fictício para estudo"));
+    }
+
+    @Test void atendimentoOnlinePreservaMedicamentoDoseERegistroDeAcesso() throws Exception {
+        UUID medicamento = UUID.randomUUID();
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(Map.of("id", medicamento, "nome", "Medicamento fictício", "apresentacao", "Demonstração", "unidade", "unidade"))))
+            .andExpect(status().isCreated());
+        var atendimento = criarProntuario();
+        atendimento.put("medicamentos", List.of(Map.of("medicamentoId", medicamento, "dose", new BigDecimal("0.125"),
+            "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z")));
+        UUID chave = UUID.randomUUID();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", chave).contentType("application/json").content(corpo(atendimento)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.medicamentos[0].dose").value(0.125));
+        }
+        mvc.perform(get("/atendimento/detalhe/" + atendimento.get("id")).header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.medicamentos[0].dose").value(0.125))
+            .andExpect(jsonPath("$.profissional.credencial").value("COREN-TESTE"));
+        assertEquals(1, atendimentos.count());
+        assertEquals(3, auditorias.count());
+        var log = logs.findAll().stream().filter(l -> "/atendimento".equals(l.getRota())).findFirst().orElseThrow();
+        assertEquals(201, log.getStatusCode());
+        assertEquals("POST", log.getMetodo());
+        assertNotNull(log.getProfissionalId());
+        assertNotNull(log.getDataHora());
+        assertNotNull(log.getIpCliente());
+        assertTrue(log.getDuracaoMs() >= 0);
+    }
+
+    @Test void dadosNulosNoLoteNaoImpedemSincronizarProximaOperacao() throws Exception {
+        var invalida = new LinkedHashMap<String, Object>();
+        invalida.put("operacaoId", UUID.randomUUID());
+        invalida.put("id", UUID.randomUUID());
+        invalida.put("tipo", "PESSOA");
+        invalida.put("dados", null);
+        var valida = Map.of("operacaoId", UUID.randomUUID(), "id", UUID.randomUUID(), "tipo", "PESSOA",
+            "dados", Map.of("nome", "Pessoa válida"));
+        mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(Map.of("operacoes", List.of(invalida, valida)))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].codigo").value(400))
+            .andExpect(jsonPath("$[0].status").value("ERRO"))
+            .andExpect(jsonPath("$[1].status").value("SINCRONIZADO"));
+        assertEquals(1, pessoas.count());
+    }
+
+    @Test void conflitoOfflineDevolveVersaoAtualEPermiteNovoEnvio() throws Exception {
+        UUID id = UUID.randomUUID();
+        criarPessoa(id, UUID.randomUUID(), "Nome inicial").andExpect(status().isCreated());
+        var operacao = new LinkedHashMap<String, Object>(Map.of("operacaoId", UUID.randomUUID(), "id", id,
+            "tipo", "PESSOA", "acao", "ATUALIZAR", "versaoBase", 5, "dados", Map.of("nome", "Nome revisado")));
+        mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(Map.of("operacoes", List.of(operacao)))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("CONFLITO"))
+            .andExpect(jsonPath("$[0].registro.versao").value(0));
+        operacao.put("operacaoId", UUID.randomUUID());
+        operacao.put("versaoBase", 0);
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(corpo(Map.of("operacoes", List.of(operacao)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("SINCRONIZADO"))
+                .andExpect(jsonPath("$[0].registro.versao").value(1));
+        }
+        assertEquals("Nome revisado", pessoas.findById(id).orElseThrow().getNome());
+        assertEquals(2, auditorias.count());
+    }
+
+    @Test void valoresZeroPodemSerRegistradosSemAceitarNegativos() throws Exception {
+        var atendimento = criarProntuario();
+        atendimento.put("sinaisVitais", Map.of("frequenciaCardiaca", 0, "frequenciaRespiratoria", 0,
+            "pressaoSistolica", 0, "pressaoDiastolica", 0, "saturacao", 0, "glicemia", 0));
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token)
+            .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(corpo(atendimento)))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.sinaisVitais.frequenciaCardiaca").value(0));
+        atendimento.put("id", UUID.randomUUID());
+        atendimento.put("sinaisVitais", Map.of("frequenciaCardiaca", -1));
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token)
+            .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(corpo(atendimento)))
+            .andExpect(status().isBadRequest());
+        assertEquals(1, atendimentos.count());
+    }
+
+    @Test void novaRegraNoBancoApareceNoSnapshot() throws Exception {
+        RegraSeguranca regra = new RegraSeguranca();
+        regra.setCodigo("REGRA-DEMONSTRACAO-" + UUID.randomUUID());
+        regra.setDescricao("Texto fictício para testar a atualização de cadastros.");
+        regras.saveAndFlush(regra);
+        try {
+            var resposta = mvc.perform(get("/sync").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn();
+            boolean encontrado = false;
+            for (var item : json.ler(resposta.getResponse().getContentAsString()).get("regras")) {
+                if (regra.getId().toString().equals(item.get("id").asText())) encontrado = true;
+            }
+            assertTrue(encontrado);
+        } finally {
+            regras.deleteById(regra.getId());
+        }
+    }
+}

@@ -1,0 +1,732 @@
+{
+  "info": {
+    "name": "MedicalField - API Java - roteiro de estudo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Fluxo executável da API Java. Preencha credencial e senha localmente. Os passos 11 e 12 esperam erros 409 e 404. O lote offline é uma simulação da API; não substitui o aplicativo cliente offline."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "credencial",
+      "value": "SOCORRISTA-DEMO"
+    },
+    {
+      "key": "senha",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Login (inicia uma nova demonstração)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"credencial\": \"{{credencial}}\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+        "pm.collectionVariables.unset(\"token\");",
+        "const ids = [\"pessoaId\",\"prontuarioId\",\"atendimentoId\",\"medicamentoId\",\"pessoaOfflineId\",\"prontuarioOfflineId\",\"atendimentoOfflineId\",\"chavePessoa\",\"chaveProntuario\",\"chaveAtendimento\",\"chaveAtualizacao\",\"chaveConflito\",\"operacaoPessoa\",\"operacaoProntuario\",\"operacaoAtendimento\",\"eventoOffline\"];",
+              "ids.forEach(n => pm.collectionVariables.set(n, pm.variables.replaceIn(\"{{$guid}}\")));",
+              "pm.collectionVariables.set(\"horario\", new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+        "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Cadastrar medicamento fictício",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/medicamento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "medicamento"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{medicamentoId}}\",\n  \"nome\": \"Medicamento fictício de demonstração\",\n  \"apresentacao\": \"Apresentação fictícia\",\n  \"unidade\": \"unidade\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Cadastrar pessoa",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chavePessoa}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pessoa",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pessoa"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{pessoaId}}\",\n  \"nome\": \"Paciente fictício de demonstração\",\n  \"dataNascimento\": \"1990-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Criar prontuário",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveProntuario}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/prontuario",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "prontuario"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{prontuarioId}}\",\n  \"pessoaId\": \"{{pessoaId}}\",\n  \"alergias\": \"Não informadas\",\n  \"historico\": \"Dados fictícios para estudo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Registrar atendimento",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveAtendimento}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{atendimentoId}}\",\n  \"prontuarioId\": \"{{prontuarioId}}\",\n  \"ocorridoEm\": \"{{horario}}\",\n  \"glasgow\": 15,\n  \"protocoloTriagem\": \"START\",\n  \"classificacao\": \"VERDE\",\n  \"observacoes\": \"Atendimento fictício criado durante a demonstração.\",\n  \"sinaisVitais\": {\n    \"frequenciaCardiaca\": 80,\n    \"frequenciaRespiratoria\": 18,\n    \"pressaoSistolica\": 120,\n    \"pressaoDiastolica\": 80,\n    \"saturacao\": 98,\n    \"temperatura\": 36.5,\n    \"glicemia\": 90\n  },\n  \"medicamentos\": [\n    {\n      \"medicamentoId\": \"{{medicamentoId}}\",\n      \"dose\": 1.25,\n      \"unidade\": \"unidade\",\n      \"via\": \"DEMONSTRACAO\",\n      \"administradoEm\": \"{{horario}}\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Consultar prontuário da pessoa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/prontuario/{{pessoaId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "prontuario",
+            "{{pessoaId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Consultar atendimentos da pessoa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/{{pessoaId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "{{pessoaId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Um atendimento\", () => pm.expect(pm.response.json().length).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Reenviar atendimento sem duplicar",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveAtendimento}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{atendimentoId}}\",\n  \"prontuarioId\": \"{{prontuarioId}}\",\n  \"ocorridoEm\": \"{{horario}}\",\n  \"glasgow\": 15,\n  \"protocoloTriagem\": \"START\",\n  \"classificacao\": \"VERDE\",\n  \"observacoes\": \"Atendimento fictício criado durante a demonstração.\",\n  \"sinaisVitais\": {\n    \"frequenciaCardiaca\": 80,\n    \"frequenciaRespiratoria\": 18,\n    \"pressaoSistolica\": 120,\n    \"pressaoDiastolica\": 80,\n    \"saturacao\": 98,\n    \"temperatura\": 36.5,\n    \"glicemia\": 90\n  },\n  \"medicamentos\": [\n    {\n      \"medicamentoId\": \"{{medicamentoId}}\",\n      \"dose\": 1.25,\n      \"unidade\": \"unidade\",\n      \"via\": \"DEMONSTRACAO\",\n      \"administradoEm\": \"{{horario}}\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Receber dados e cadastros para o cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sync"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Atualizar pessoa com versão atual",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveAtualizacao}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pessoa/{{pessoaId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pessoa",
+            "{{pessoaId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Paciente fictício atualizado\",\n  \"dataNascimento\": \"1990-01-01\",\n  \"versao\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Demonstrar conflito de versão (409 esperado)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveConflito}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pessoa/{{pessoaId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pessoa",
+            "{{pessoaId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Alteração antiga que deve ser recusada\",\n  \"versao\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Confirmar que o lote ainda não está no servidor (404 esperado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/pessoa/{{pessoaOfflineId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pessoa",
+            "{{pessoaOfflineId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Enviar lote offline simulado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sync"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operacoes\": [\n    {\n      \"operacaoId\": \"{{operacaoPessoa}}\",\n      \"tipo\": \"PESSOA\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{pessoaOfflineId}}\",\n      \"dados\": {\n        \"nome\": \"Pessoa fictícia do lote offline\"\n      }\n    },\n    {\n      \"operacaoId\": \"{{operacaoProntuario}}\",\n      \"tipo\": \"PRONTUARIO\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{prontuarioOfflineId}}\",\n      \"dados\": {\n        \"pessoaId\": \"{{pessoaOfflineId}}\",\n        \"alergias\": \"Não informadas\",\n        \"historico\": \"Demonstração de sincronização\"\n      }\n    },\n    {\n      \"operacaoId\": \"{{operacaoAtendimento}}\",\n      \"tipo\": \"ATENDIMENTO\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{atendimentoOfflineId}}\",\n      \"dados\": {\n        \"prontuarioId\": \"{{prontuarioOfflineId}}\",\n        \"ocorridoEm\": \"{{horario}}\",\n        \"glasgow\": 15,\n        \"protocoloTriagem\": \"START\",\n        \"classificacao\": \"VERDE\",\n        \"observacoes\": \"Atendimento fictício recebido por sincronização\",\n        \"medicamentos\": []\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Todas as operações sincronizadas\", () => pm.expect(pm.response.json().every(r => r.status === \"SINCRONIZADO\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Reenviar o mesmo lote sem duplicar",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sync"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operacoes\": [\n    {\n      \"operacaoId\": \"{{operacaoPessoa}}\",\n      \"tipo\": \"PESSOA\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{pessoaOfflineId}}\",\n      \"dados\": {\n        \"nome\": \"Pessoa fictícia do lote offline\"\n      }\n    },\n    {\n      \"operacaoId\": \"{{operacaoProntuario}}\",\n      \"tipo\": \"PRONTUARIO\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{prontuarioOfflineId}}\",\n      \"dados\": {\n        \"pessoaId\": \"{{pessoaOfflineId}}\",\n        \"alergias\": \"Não informadas\",\n        \"historico\": \"Demonstração de sincronização\"\n      }\n    },\n    {\n      \"operacaoId\": \"{{operacaoAtendimento}}\",\n      \"tipo\": \"ATENDIMENTO\",\n      \"acao\": \"CRIAR\",\n      \"id\": \"{{atendimentoOfflineId}}\",\n      \"dados\": {\n        \"prontuarioId\": \"{{prontuarioOfflineId}}\",\n        \"ocorridoEm\": \"{{horario}}\",\n        \"glasgow\": 15,\n        \"protocoloTriagem\": \"START\",\n        \"classificacao\": \"VERDE\",\n        \"observacoes\": \"Atendimento fictício recebido por sincronização\",\n        \"medicamentos\": []\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Reenvio aceito\", () => pm.expect(pm.response.json().every(r => r.status === \"SINCRONIZADO\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Consultar atendimento recebido no lote",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/{{pessoaOfflineId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "{{pessoaOfflineId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Um atendimento\", () => pm.expect(pm.response.json().length).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 - Enviar log offline",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/log",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "log"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventos\": [\n    {\n      \"eventoId\": \"{{eventoOffline}}\",\n      \"ocorridoEm\": \"{{horario}}\",\n      \"acao\": \"REGISTRO_OFFLINE\",\n      \"entidadeId\": \"{{atendimentoOfflineId}}\",\n      \"detalhe\": \"Evento fictício de estudo\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 - Consultar auditoria de alterações",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auditoria/clinica",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auditoria",
+            "clinica"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 - Consultar logs de acesso",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auditoria/acessos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auditoria",
+            "acessos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

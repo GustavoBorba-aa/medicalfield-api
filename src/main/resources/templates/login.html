@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragmentos :: head('Entrar')}"></head><body>
+<main class="login"><div class="card"><p class="muted">MEDICALFIELD · PORTAL ADMINISTRATIVO</p><h1>Acessar o portal</h1><p>Entre com sua credencial profissional.</p>
+<p class="notice error" th:if="${param.erro}">Credencial ou senha inválida.</p><p class="notice" th:if="${param.saiu}">Você saiu do portal.</p>
+<form method="post" th:action="@{/login}"><label for="username">CRM, COREN ou ID de socorrista</label><input id="username" name="username" autocomplete="username" required maxlength="100">
+<label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+<p><button type="submit">Entrar</button></p></form></div></main></body></html>

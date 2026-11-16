@@ -1,0 +1,58 @@
+# Banco da API Java
+
+O PostgreSQL central usa o banco `medicalfield` e o esquema `public`. O JPA faz o mapeamento entre as entidades Java e as tabelas. Os testes automatizados usam H2 separado do banco de estudo.
+
+## Tabelas
+
+| Tabela | Conteúdo e campos principais |
+|---|---|
+| `pessoa` | `id` UUID, `nome`, `documento`, `data_nascimento`, `versao`, `criado_em`, `atualizado_em`. |
+| `prontuario` | `id` UUID, `pessoa_id` único, `alergias`, `historico`, `versao`, datas de criação e atualização. |
+| `atendimento` | `id` UUID, `prontuario_id`, `profissional_id`, `ocorrido_em`, `glasgow`, `protocolo_triagem`, `classificacao`, `observacoes`, `versao`, datas e colunas dos sinais vitais. |
+| `atendimento_medicamento` | `atendimento_id`, `medicamento_id`, `dose` decimal com seis casas, `unidade`, `via`, `administrado_em`. |
+| `medicamento` | `id` UUID, `nome`, `apresentacao`, `unidade`, `ativo`. |
+| `profissional` | `id` UUID, `nome`, `tipo_credencial`, `credencial` única, `senha_hash`, `ativo`, `administrador`. A senha é armazenada como hash BCrypt e não é devolvida na API. |
+| `regra_seguranca` | `id` UUID, `codigo` único, `descricao`, `versao`, `ativo`. São textos de apoio cadastrados para consulta. |
+| `operacao_processada` | `id`, `profissional_id`, `chave`, `hash_requisicao`, `resposta`. A combinação profissional/chave é única e impede duplicação de operações. |
+| `log_acesso` | `id`, `data_hora`, `ip_cliente`, `profissional_id`, `metodo`, `rota`, `status_code`, `duracao_ms`. O profissional pode estar ausente em tentativas sem autenticação. |
+| `log_offline` | `id`, `evento_id`, `profissional_id`, `ocorrido_em`, `recebido_em`, `acao`, `entidade_id`, `detalhe`. A combinação profissional/evento é única. |
+| `auditoria_clinica` | `id`, `ocorrido_em`, `profissional_id`, `tipo`, `entidade_id`, `anterior`, `posterior`. Guarda as alterações clínicas com o profissional responsável. |
+
+## Relacionamentos
+
+- Uma pessoa possui no máximo um prontuário.
+- Um prontuário possui vários atendimentos.
+- Um profissional é vinculado a vários atendimentos.
+- Um atendimento contém várias administrações de medicamentos.
+- Cada administração referencia um medicamento do cadastro de apoio.
+
+Os IDs são UUIDs para permitir sua geração no futuro cliente mesmo sem conexão. `versao` nas entidades clínicas usa `@Version` para detectar alterações concorrentes. Os horários da API usam UTC no formato ISO 8601.
+
+## Consultar no pgAdmin
+
+Abra o Query Tool do banco `medicalfield`. Estas consultas apenas leem os dados:
+
+```sql
+SELECT id, nome, versao FROM pessoa ORDER BY criado_em DESC;
+
+SELECT a.id, p.nome AS pessoa, a.ocorrido_em,
+       a.protocolo_triagem, a.classificacao,
+       f.credencial AS profissional
+FROM atendimento a
+JOIN prontuario pr ON pr.id = a.prontuario_id
+JOIN pessoa p ON p.id = pr.pessoa_id
+JOIN profissional f ON f.id = a.profissional_id
+ORDER BY a.ocorrido_em DESC;
+
+SELECT data_hora, ip_cliente, profissional_id,
+       metodo, rota, status_code, duracao_ms
+FROM log_acesso ORDER BY data_hora DESC LIMIT 20;
+```
+
+O README contém um exemplo de inserção manual de medicamento, usado no roteiro do professor. A inserção passa a aparecer nas próximas consultas da API e na próxima leitura de `/sync`.
+
+## Criação das tabelas
+
+No perfil `local`, `spring.jpa.hibernate.ddl-auto=update` cria e atualiza o esquema sem excluir os registros. Sem esse perfil, a configuração padrão é `validate`: o banco e as tabelas precisam existir antes da inicialização. O provisionamento do banco da VM deve ser feito na etapa de implantação.
+
+O banco embarcado do cliente offline ainda não faz parte deste módulo e terá sua própria modelagem de fila de operações e sincronização.
