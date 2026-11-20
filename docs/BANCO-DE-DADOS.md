@@ -55,4 +55,8 @@ O README contém um exemplo de inserção manual de medicamento, usado no roteir
 
 No perfil `local`, `spring.jpa.hibernate.ddl-auto=update` cria e atualiza o esquema sem excluir os registros. Sem esse perfil, a configuração padrão é `validate`: o banco e as tabelas precisam existir antes da inicialização. O provisionamento do banco da VM deve ser feito na etapa de implantação.
 
-O banco embarcado do cliente offline ainda não faz parte deste módulo e terá sua própria modelagem de fila de operações e sincronização.
+## Banco embarcado do cliente
+
+O cliente web usa IndexedDB, separado por profissional (`medicalfield-cliente-<profissionalId>`). O object store `estado` mantém as coleções `pessoas`, `prontuarios`, `atendimentos`, `medicamentos`, `regras`, `fila`, `logs` e o horário da última sincronização. A ficha, a fila e os logs são gravados juntos em uma transação local. A fila contém a ação, UUID da operação, tipo, ID, versão base, dados e dependências. Os logs locais têm UUID próprio para reenvio sem duplicação.
+
+Dados pendentes são preservados quando o snapshot central é atualizado. As versões devolvidas pelo servidor orientam a revisão dos conflitos na interface. Consulte `CLIENTE-SOCORRISTA.md` para o roteiro de demonstração e o ciclo de sessão.

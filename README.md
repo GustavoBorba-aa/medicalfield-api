@@ -109,7 +109,7 @@ O JPA controla o campo `versao`, começando em zero. Para atualizar, envie a ver
 
 `POST /sync` recebe `operacoes`. Cada item tem `operacaoId`, `id`, `tipo` (`PESSOA`, `PRONTUARIO`, `ATENDIMENTO`), `acao` (`CRIAR`, `ATUALIZAR`), `versaoBase` (na atualização) e `dados`. Envie na ordem pessoa → prontuário → atendimento. Cada operação tem sua própria transação e resultado; uma falha não impede os itens seguintes.
 
-A coleção demonstra um lote offline simulado: o registro não existe no servidor antes do envio, aparece depois e não duplica quando reenviado. Isso valida a API; o aplicativo cliente com banco embarcado e botão Online/Offline ainda será construído.
+A coleção demonstra um lote offline simulado: o registro não existe no servidor antes do envio, aparece depois e não duplica quando reenviado. Isso valida a API; o cliente web permite repetir o fluxo pela interface com banco local e botão Online/Offline.
 
 O campo `dados` de cada operação precisa ser um objeto JSON. Um formato inválido gera resultado de erro para aquele item; os demais continuam sendo processados. A leitura de `GET /sync` usa uma única transação para manter as referências entre as listas consistentes.
 
@@ -139,4 +139,9 @@ Os serviços externos ainda precisam ser implementados. A Java já encaminha as 
 
 Os seis padrões estão aplicados: Repository nos repositórios JPA; Strategy na política de versões; Observer nos eventos de acesso; Adapter no cliente HTTP externo; Facade na sincronização; Builder na montagem da ficha.
 
-Ainda faltam para o trabalho completo: aplicativo cliente offline com GUI e banco local, APIs Python/Node reais, implantação dos serviços na VM, desenho/modelo de dados atualizado e execução dos 17 passos do enunciado com todos os componentes.
+Ainda faltam para o trabalho completo: APIs Python/Node reais, atualização da implantação na VM com o cliente e os serviços, desenho/modelo de dados atualizado e execução dos 17 passos do enunciado com todos os componentes.
+
+
+## Aplicativo do socorrista
+
+O cliente web está em /cliente/index.html, servido pela Java, com formulários, IndexedDB, botão Online/Offline, fila e revisão de conflitos. Consulte o [guia do cliente](docs/CLIENTE-SOCORRISTA.md). O novo cliente precisa do JAR atualizado para aparecer na VM.

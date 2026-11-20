@@ -1,0 +1,92 @@
+# Aplicativo do socorrista
+
+O cliente web fica no mesmo projeto da API Java, em `src/main/resources/static/cliente`. Não é uma quarta API: é a interface gráfica que consome as rotas Java já existentes. HTML, CSS e JavaScript montam as telas; IndexedDB é o banco embarcado no navegador. PostgreSQL continua sendo o banco central da VM.
+
+## Abrir
+
+Execute a Java e abra `/cliente/index.html` no mesmo endereço da aplicação. No computador, normalmente `http://localhost:8080/cliente/index.html`. Na VM, depois de atualizar o JAR e abrir o túnel SSH, `http://127.0.0.1:8081/cliente/index.html`.
+
+Entre com uma credencial profissional cadastrada. O primeiro acesso é online. A senha é enviada à rota de login e não é guardada pelo cliente. A sessão fica nesta aba; o banco local fica separado por profissional. Renovar um token não apaga a fila nem os cadastros locais.
+
+Abra o aplicativo como uma página servida pela Java, não como um arquivo HTML. Para disponibilizar a interface offline, o navegador exige HTTPS ou um endereço local como `localhost` e `127.0.0.1`. O acesso pelo túnel SSH atende ao segundo caso. Use o mesmo navegador e endereço durante a demonstração: cada origem tem seu próprio banco local.
+
+## Telas
+
+- **Novo atendimento:** selecionar ou cadastrar pessoa, preencher prontuário, sinais vitais, Glasgow, protocolo/classificação, observações e medicamentos administrados.
+- **Atendimentos:** consultar fichas locais, ver o estado de envio e abrir uma ficha para revisão.
+- **Medicamentos e regras:** consultar os cadastros recebidos do servidor, inclusive offline.
+- **Sincronização:** visualizar a fila, erros e conflitos; comparar os dados locais com a versão do servidor e escolher como continuar.
+
+## Roteiro de teste do cliente
+
+1. Entre online e aguarde a atualização dos cadastros.
+2. Cadastre uma pessoa, seu prontuário e um atendimento fictício. Confirme o estado Sincronizado e consulte o atendimento no portal administrativo.
+3. Insira um medicamento no banco central, como previsto no roteiro do trabalho. Clique em Atualizar cadastros e confira o novo medicamento no cliente.
+4. Ative Simular offline. Cadastre outra pessoa com nome fácil de identificar, o prontuário e o atendimento. O resumo deve mostrar três operações pendentes.
+5. Atualize a página do cliente. Após a preparação da interface offline, os dados e a fila permanecem no IndexedDB. O modo offline também permanece na mesma aba.
+6. Consulte o portal administrativo: a pessoa nova e seu atendimento ainda não devem aparecer no servidor.
+7. Desative Simular offline. O Observer de conectividade dispara o envio automático em ordem: pessoa, prontuário, atendimento. Após as confirmações, a fila fica vazia e o atendimento aparece no portal.
+8. Clique em Sincronizar agora novamente. Esse envio não deve criar outro atendimento.
+9. Para demonstrar conflito: abra uma ficha no cliente e ative Offline; altere o mesmo registro pelo Postman com a versão atual; edite e salve a ficha no cliente; volte a Online. Em Sincronização, compare as versões e escolha reenviar seus dados revisados ou usar os dados do servidor.
+
+## Como os dados são preservados
+
+O registro, a operação pendente e seu evento de log são gravados na mesma transação local. Cada operação possui UUID próprio, mantido quando há timeout ou interrupção. O servidor usa esse UUID para impedir duplicações. Uma operação dependente aguarda a confirmação da anterior.
+
+A leitura do servidor não sobrescreve os registros que têm alterações locais pendentes. As versões do formulário são mantidas para que uma mudança concorrente seja detectada. Um reenvio após revisão de conflito usa outra chave e a versão recebida do servidor. Logs só saem da fila depois da confirmação do backend.
+
+O Service Worker guarda somente os arquivos da interface. Respostas de login e APIs clínicas não são colocadas no cache da interface. Os registros clínicos ficam no banco local separado por profissional. Encerrar a sessão mantém os dados e pendências desse profissional para o próximo acesso online. Após fechar a aba, o usuário precisará autenticar novamente para abrir a sessão.
+
+## Organização do código e padrões
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `app.js` | Formulários e apresentação dos estados. |
+| `banco.js` | Repository local com transações IndexedDB. |
+| `repositorio.js` | Operações locais de cadastro e log. |
+| `api.js` | Repository remoto / Adapter das rotas HTTP Java. |
+| `modelo.js` | Dados, dependências, versões e decisões de conflito. |
+| `conexao.js` | Observer de conectividade real e simulada. |
+| `sincronizacao.js` | Facade da fila, atualização de cadastros e envio de logs. |
+| `sw.js` | Arquivos da interface disponíveis offline. |
+
+A política Strategy de rejeitar versão antiga continua no servidor Java. A escolha de revisão é mostrada no cliente. Os outros padrões existentes na Java são preservados.
+
+## Testes automatizados
+
+Os testes Java continuam sendo executados por `mvnw.cmd test` (Windows) ou `./mvnw test` (Linux/macOS), com JDK 21. Há um caso para conferir que a interface carrega e as APIs clínicas continuam protegidas.
+
+Os testes da fila e do adapter HTTP usam o executor nativo do Node.js, sem dependências adicionais:
+
+```text
+node --test src/test/js/cliente.test.mjs
+```
+
+O Node.js é usado apenas para esses testes; a Java serve o aplicativo no uso normal.
+
+## Atualizar a VM
+
+Na validação local de 20/11/2026, passaram 23 testes Java e 16 testes JavaScript. Pela interface, foram verificados login, atendimento online com dose fracionada, cadastro offline, preservação após recarga, envio automático, recebimento de novo medicamento e revisão de conflito. A conferência HTTP confirmou a ausência do cadastro offline antes do envio e duas fichas únicas depois. O portal administrativo exibiu os dois atendimentos. Essa validação usou Java real com H2 temporário separado; os dados existentes da VM não foram alterados por esses testes.
+
+Na pasta do projeto Windows, com JDK 21, gere o JAR e envie-o com outro nome:
+
+```powershell
+.\mvnw.cmd package
+scp target/medicalfield-api-0.0.1-SNAPSHOT.jar univates@177.44.248.45:medicalfield/medicalfield-api-novo.jar
+```
+
+Dentro da VM, preserve o JAR anterior e reinicie o serviço:
+
+```bash
+cd ~/medicalfield
+cp -p medicalfield-api.jar medicalfield-api-anterior.jar
+mv medicalfield-api-novo.jar medicalfield-api.jar
+sudo systemctl restart medicalfield
+systemctl status medicalfield --no-pager
+```
+
+O arquivo de ambiente, banco central e chaves existentes continuam sendo usados. O novo cliente só aparece na VM depois de instalar o JAR atualizado.
+
+## Etapas restantes do trabalho
+
+As APIs externas reais de PDF e e-mail, com autenticação e logs próprios, continuam pendentes. As rotas e botões do portal Java já preparam essa integração. Ainda é necessário atualizar a implantação na VM, consolidar o desenho da arquitetura e executar o roteiro completo com os três serviços.

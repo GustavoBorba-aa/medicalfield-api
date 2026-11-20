@@ -53,6 +53,13 @@ class ApiCamadasTests {
         return mvc.perform(post("/pessoa").header("Authorization","Bearer "+token).header("Idempotency-Key",chave)
             .contentType("application/json").content(corpo(pessoa(id,nome))));
     }
+    @Test void clienteWebCarregaEApiClinicaContinuaProtegida() throws Exception {
+        mvc.perform(get("/cliente/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/cliente/sw.js")).andExpect(status().isOk());
+        mvc.perform(get("/pessoa")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/sync")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/cliente/index.html")).andExpect(status().isUnauthorized());
+    }
     @Test void loginNaoDevolveSenhaEPermiteConsultarPerfil() throws Exception {
         var resposta=mvc.perform(post("/auth/login").contentType("application/json")
             .content(corpo(Map.of("credencial","coren-teste","senha","senha-exclusiva-teste"))))

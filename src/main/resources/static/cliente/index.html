@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123e46">
+  <title>MedicalField | Socorrista</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="cabecalho">
+    <a class="marca" href="./index.html"><span class="cruz" aria-hidden="true">+</span><span>MedicalField<small>Atendimento em campo</small></span></a>
+    <div class="rede"><span id="status-rede" class="selo">Online</span><label class="alternador"><input id="modo-offline" type="checkbox" role="switch">Simular offline</label></div>
+    <div class="conta"><span id="profissional"></span><button id="renovar" type="button" class="secundario" hidden>Renovar acesso</button><button id="sair" type="button" class="secundario" hidden>Sair</button></div>
+  </header>
+  <main>
+    <div id="aviso" role="status" aria-live="polite" hidden></div>
+    <section id="acesso" class="cartao acesso">
+      <p class="sobretitulo">APLICATIVO DO SOCORRISTA</p><h1>Seu atendimento começa aqui.</h1>
+      <p>Entre com sua credencial profissional. Depois de entrar, você pode registrar atendimentos nesta aba mesmo sem conexão.</p>
+      <form id="login">
+        <label>Credencial profissional<input name="credencial" autocomplete="username" placeholder="CRM, COREN ou ID de socorrista" required maxlength="100"></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Entrar</button>
+      </form>
+      <p class="ajuda">O primeiro acesso precisa de conexão com o servidor. Use o mesmo acesso profissional da API.</p>
+      <a href="/login" target="_blank" rel="noopener">Abrir portal administrativo</a>
+    </section>
+
+    <div id="cliente" hidden>
+      <section class="resumo" aria-label="Resumo dos registros">
+        <div><span>Atendimentos neste dispositivo</span><strong id="total-atendimentos">0</strong></div>
+        <div><span>Operações pendentes</span><strong id="total-pendentes">0</strong></div>
+        <div><span>Precisam de revisão</span><strong id="total-revisoes">0</strong></div>
+        <div><span>Última atualização</span><strong id="ultima-atualizacao" class="data-resumo">Ainda não sincronizado</strong></div>
+      </section>
+      <nav class="abas" aria-label="Áreas do aplicativo">
+        <button type="button" data-aba="cadastro" class="ativo">Novo atendimento</button>
+        <button type="button" data-aba="registros">Atendimentos</button>
+        <button type="button" data-aba="cadastros">Medicamentos e regras</button>
+        <button type="button" data-aba="sync">Sincronização</button>
+      </nav>
+
+      <section data-painel="cadastro">
+        <div class="titulo"><div><p class="sobretitulo">FICHA DE ATENDIMENTO</p><h1 id="titulo-ficha">Registrar atendimento</h1></div><button type="button" id="nova-ficha" class="secundario">Limpar formulário</button></div>
+        <form id="ficha">
+          <section class="cartao"><h2>Pessoa atendida</h2>
+            <label>Escolher pessoa cadastrada<select id="pessoa-existente"><option value="">Cadastrar nova pessoa</option></select></label>
+            <div class="campos tres"><label>Nome<input name="nome" required maxlength="150" autocomplete="off"></label><label>Documento<input name="documento" maxlength="50" autocomplete="off"></label><label>Data de nascimento<input name="dataNascimento" type="date"></label></div>
+          </section>
+          <section class="cartao"><h2>Prontuário</h2><div class="campos dois"><label>Alergias<textarea name="alergias" maxlength="10000" rows="3" placeholder="Informe as alergias conhecidas ou não informadas"></textarea></label><label>Histórico<textarea name="historico" maxlength="20000" rows="3"></textarea></label></div></section>
+          <section class="cartao"><h2>Atendimento e triagem</h2>
+            <div class="campos quatro"><label>Data e hora<input name="ocorridoEm" type="datetime-local" required></label><label>Glasgow<input name="glasgow" type="number" min="3" max="15" step="1"></label><label>Protocolo<select name="protocoloTriagem"><option value="START">START</option><option value="MANCHESTER">Manchester</option></select></label><label>Classificação<select name="classificacao" required></select></label></div>
+            <label>Observações<textarea name="observacoes" maxlength="20000" rows="3"></textarea></label>
+          </section>
+          <section class="cartao"><h2>Sinais vitais</h2><div class="campos quatro">
+            <label>Freq. cardíaca (bpm)<input name="frequenciaCardiaca" type="number" min="0" step="1"></label>
+            <label>Freq. respiratória (irpm)<input name="frequenciaRespiratoria" type="number" min="0" step="1"></label>
+            <label>Pressão sistólica (mmHg)<input name="pressaoSistolica" type="number" min="0" step="1"></label>
+            <label>Pressão diastólica (mmHg)<input name="pressaoDiastolica" type="number" min="0" step="1"></label>
+            <label>Saturação (%)<input name="saturacao" type="number" min="0" max="100" step="0.01"></label>
+            <label>Temperatura (°C)<input name="temperatura" type="number" min="0" step="0.01"></label>
+            <label>Glicemia (mg/dL)<input name="glicemia" type="number" min="0" step="0.01"></label>
+          </div></section>
+          <section class="cartao"><div class="titulo"><div><h2>Medicamentos administrados</h2><p class="ajuda">Escolha os medicamentos recebidos na última atualização de cadastros.</p></div><button id="adicionar-medicamento" type="button" class="secundario">Adicionar medicamento</button></div><div id="medicamentos-atendimento"></div></section>
+          <footer class="salvar"><p id="orientacao-salvar">O registro será salvo neste dispositivo e enviado quando houver conexão.</p><button type="submit">Salvar atendimento</button></footer>
+        </form>
+      </section>
+
+      <section data-painel="registros" hidden><div class="titulo"><div><p class="sobretitulo">HISTÓRICO LOCAL</p><h1>Atendimentos</h1></div><button type="button" id="novo-na-lista">Novo atendimento</button></div><div class="cartao tabela"><table><thead><tr><th>Pessoa</th><th>Data e hora</th><th>Triagem</th><th>Envio</th><th>Ações</th></tr></thead><tbody id="lista-atendimentos"></tbody></table><p id="sem-atendimentos" class="vazio">Nenhum atendimento neste dispositivo. Registre um atendimento ou receba os dados do servidor.</p></div></section>
+
+      <section data-painel="cadastros" hidden><div class="titulo"><div><p class="sobretitulo">CONSULTA EM CAMPO</p><h1>Medicamentos e regras</h1></div><button type="button" id="atualizar-cadastros" class="secundario">Atualizar cadastros</button></div>
+        <section class="cartao tabela"><h2>Medicamentos</h2><table><thead><tr><th>Nome</th><th>Apresentação</th><th>Unidade</th><th>Situação</th></tr></thead><tbody id="lista-medicamentos"></tbody></table><p id="sem-medicamentos" class="vazio">Nenhum medicamento recebido. Atualize os cadastros enquanto estiver online.</p></section>
+        <section class="cartao"><h2>Regras de apoio</h2><div id="lista-regras"></div></section>
+      </section>
+
+      <section data-painel="sync" hidden><div class="titulo"><div><p class="sobretitulo">ENVIO AO SERVIDOR</p><h1>Sincronização</h1></div><button id="sincronizar" type="button">Sincronizar agora</button></div>
+        <p id="resumo-sync">Os dados são enviados automaticamente quando o modo Online retorna.</p>
+        <div id="fila-operacoes"></div><p id="fila-vazia" class="cartao vazio">Nenhuma operação pendente de envio.</p>
+        <p id="logs-pendentes" class="ajuda"></p>
+      </section>
+      <footer class="rodape"><span id="estado-offline">Preparando disponibilidade offline…</span><a href="/portal" target="_blank" rel="noopener">Portal administrativo</a></footer>
+    </div>
+  </main>
+</body>
+</html>

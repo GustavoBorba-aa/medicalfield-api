@@ -26,7 +26,7 @@ Os dados da coleção são fictícios. Os IDs e as chaves de operação são ger
 
 Depois execute as consultas 06 e 07. Abra `http://localhost:8080/login`, entre com a mesma conta e veja o atendimento no painel administrativo.
 
-O portal permite consultar os registros. O aplicativo cliente com formulário e botão Online/Offline ainda pertence à próxima etapa.
+O portal permite consultar os registros. O cliente do socorrista está em /cliente/index.html; consulte CLIENTE-SOCORRISTA.md para o roteiro com banco local e botão Online/Offline.
 
 ## 3. Seguir o caminho no código
 
@@ -49,7 +49,7 @@ Repita essa leitura com `Prontuario` e `Atendimento`. Em `AtendimentoService`, o
 - **POST /sync:** recebe a fila do cliente, na ordem pessoa, prontuário e atendimento. A resposta contém o resultado de cada operação. Leia cada resultado mesmo quando o HTTP do lote for 200.
 - **GET /sync:** recebe do servidor os cadastros e registros atuais. Todas as listas são lidas na mesma transação.
 
-Os passos 11 e 12 do Postman demonstram respostas esperadas 409 e 404. Os passos seguintes simulam o envio de um lote offline, incluindo um reenvio sem duplicação. Essa simulação verifica o servidor; o banco local e a fila do cliente ainda precisam ser implementados.
+Os passos 11 e 12 do Postman demonstram respostas esperadas 409 e 404. Os passos seguintes simulam o envio de um lote offline, incluindo um reenvio sem duplicação. Essa simulação verifica o servidor; o cliente web usa IndexedDB e fila local para executar o fluxo pela interface.
 
 ## 5. Padrões de projeto no módulo Java
 
@@ -62,10 +62,10 @@ Os passos 11 e 12 do Postman demonstram respostas esperadas 409 e 404. Os passos
 | Facade | `sync/SincronizacaoFacade` | Coordenar a sincronização usando os services de cadastro. |
 | Builder | `integration/FichaAtendimento` | Montar a ficha com pessoa, prontuário, atendimento e profissional. |
 
-O Observer de rede e a separação dos repositórios local/remoto descritos no enunciado também precisam ser aplicados no futuro cliente offline. A implementação atual de Observer trata a auditoria no servidor.
+O cliente web aplica Observer de conectividade em conexao.js e separa os repositórios local e remoto. O Observer da Java cuida da auditoria no servidor.
 
 ## Limite desta etapa
 
 A Java fornece o cadastro e a consulta dos atendimentos, autenticação, auditoria, sincronização no servidor e portal administrativo. As rotas de PDF e e-mail chamam os contratos das outras APIs. Sem esses serviços, elas retornam erro de indisponibilidade; não geram um PDF nem enviam uma mensagem por conta própria.
 
-Para o trabalho completo ainda serão necessários os dois serviços externos, o cliente offline, a implantação na VM e o roteiro de testes com todos os componentes.
+Para o trabalho completo ainda serão necessários os dois serviços externos, a atualização da implantação na VM e o roteiro de testes com todos os componentes.
