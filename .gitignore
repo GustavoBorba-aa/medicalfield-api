@@ -46,3 +46,13 @@ build/
 *.key
 *.p12
 *.pfx
+
+# Dependências e arquivos de execução dos serviços Python e Node.js.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

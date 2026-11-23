@@ -1,0 +1,27 @@
+# MedicalField: acesso direto HTTPS na VM da Univates
+[Unit]
+Description=MedicalField HTTPS
+Wants=network-online.target
+After=network-online.target medicalfield.service
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=medicalfield-https
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/medicalfield-https
+Environment=XDG_DATA_HOME=/var/lib/medicalfield-https
+Environment=XDG_CONFIG_HOME=/var/lib/medicalfield-https/config
+ExecStart=/usr/local/lib/medicalfield/caddy run --config /etc/medicalfield/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=5
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target

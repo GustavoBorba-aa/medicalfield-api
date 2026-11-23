@@ -1,0 +1,25 @@
+{
+  "data": "2026-11-23T23:17:04.311Z",
+  "versao": "20261123.1",
+  "baseUrl": "https://177.44.248.45",
+  "resultados": [
+    "Portal autenticado e consultas paginadas acessíveis",
+    "Login online preparou o acesso cifrado, dados e arquivos offline",
+    "Navegador fechado e reaberto sem rede: senha local liberou o formulário",
+    "Pessoa, prontuário e atendimento salvos offline com três pendências",
+    "Servidor não recebeu os dados antes de voltar a conexão",
+    "Recarregar offline preservou a ficha e a fila",
+    "Retorno da rede sincronizou automaticamente uma única pessoa",
+    "Ficha sincronizada aparece no portal administrativo",
+    "API Python gerou o PDF da nova ficha",
+    "Java e Node reutilizaram o envio confirmado, sem novo e-mail"
+  ],
+  "pacienteId": "9fc57eb4-dc72-4446-b997-72413aed7894",
+  "atendimentoId": "8859e20a-3a1a-402a-ab5a-714cd9b43584",
+  "profissionalTesteId": "429b6ff2-275c-446d-867a-03c37a6d4b02",
+  "navegadorReiniciadoSemRede": true,
+  "sincronizacaoAutomatica": true,
+  "emailsExternosNovos": 0,
+  "sha256Pdf": "a56456e4e97c734411db2c50937771eb78ac836162dcbdfd762ae3d1e7dde945",
+  "dados": "Exclusivamente fictícios"
+}

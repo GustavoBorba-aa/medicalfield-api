@@ -4,28 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123e46">
-  <title>MedicalField | Socorrista</title>
-  <link rel="stylesheet" href="./styles.css">
+  <title>MedicalField | Atendimento pré-hospitalar</title>
+  <link rel="stylesheet" href="./styles.css?v=20261123.1">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261123.1"></script>
 </head>
 <body>
   <header class="cabecalho">
-    <a class="marca" href="./index.html"><span class="cruz" aria-hidden="true">+</span><span>MedicalField<small>Atendimento em campo</small></span></a>
+    <a class="marca" href="./index.html"><span class="cruz" aria-hidden="true">+</span><span>MedicalField<small>Prontuário de emergência</small></span></a>
     <div class="rede"><span id="status-rede" class="selo">Online</span><label class="alternador"><input id="modo-offline" type="checkbox" role="switch">Simular offline</label></div>
     <div class="conta"><span id="profissional"></span><button id="renovar" type="button" class="secundario" hidden>Renovar acesso</button><button id="sair" type="button" class="secundario" hidden>Sair</button></div>
   </header>
   <main>
+    <div id="atualizacao-app" class="atualizacao-app" role="status" hidden><span id="texto-atualizacao">Há uma atualização do aplicativo disponível.</span><button id="atualizar-app" type="button" class="secundario">Atualizar aplicativo</button></div>
     <div id="aviso" role="status" aria-live="polite" hidden></div>
     <section id="acesso" class="cartao acesso">
-      <p class="sobretitulo">APLICATIVO DO SOCORRISTA</p><h1>Seu atendimento começa aqui.</h1>
-      <p>Entre com sua credencial profissional. Depois de entrar, você pode registrar atendimentos nesta aba mesmo sem conexão.</p>
+      <p class="sobretitulo">ATENDIMENTO PRÉ-HOSPITALAR</p><h1>Acesso do socorrista</h1>
+      <p>Entre com sua credencial profissional. Após preparar este dispositivo online, você poderá reabrir o aplicativo e registrar atendimentos sem conexão.</p>
       <form id="login">
         <label>Credencial profissional<input name="credencial" autocomplete="username" placeholder="CRM, COREN ou ID de socorrista" required maxlength="100"></label>
         <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
         <button type="submit">Entrar</button>
       </form>
-      <p class="ajuda">O primeiro acesso precisa de conexão com o servidor. Use o mesmo acesso profissional da API.</p>
+      <button id="voltar-local" type="button" class="secundario" hidden>Continuar atendimento local</button>
+      <p class="ajuda">O primeiro acesso precisa de conexão. Nas próximas entradas neste dispositivo, use a mesma credencial e a senha da última entrada online. Se a senha mudar, entre online novamente para atualizar o acesso local.</p>
       <a href="/login" target="_blank" rel="noopener">Abrir portal administrativo</a>
     </section>
 
@@ -45,7 +47,8 @@
 
       <section data-painel="cadastro">
         <div class="titulo"><div><p class="sobretitulo">FICHA DE ATENDIMENTO</p><h1 id="titulo-ficha">Registrar atendimento</h1></div><button type="button" id="nova-ficha" class="secundario">Limpar formulário</button></div>
-        <form id="ficha">
+        <form id="ficha" novalidate>
+          <section id="erros-ficha" class="erros-ficha" role="alert" tabindex="-1" hidden><h2>Confira os campos destacados</h2><p>Selecione um item para ir ao campo que precisa de correção.</p><ul id="lista-erros-ficha"></ul></section>
           <section class="cartao"><h2>Pessoa atendida</h2>
             <label>Escolher pessoa cadastrada<select id="pessoa-existente"><option value="">Cadastrar nova pessoa</option></select></label>
             <div class="campos tres"><label>Nome<input name="nome" required maxlength="150" autocomplete="off"></label><label>Documento<input name="documento" maxlength="50" autocomplete="off"></label><label>Data de nascimento<input name="dataNascimento" type="date"></label></div>
@@ -60,7 +63,7 @@
             <label>Freq. respiratória (irpm)<input name="frequenciaRespiratoria" type="number" min="0" step="1"></label>
             <label>Pressão sistólica (mmHg)<input name="pressaoSistolica" type="number" min="0" step="1"></label>
             <label>Pressão diastólica (mmHg)<input name="pressaoDiastolica" type="number" min="0" step="1"></label>
-            <label>Saturação (%)<input name="saturacao" type="number" min="0" max="100" step="0.01"></label>
+            <label>Saturação (%)<input name="saturacao" type="number" min="0" max="100" step="1"></label>
             <label>Temperatura (°C)<input name="temperatura" type="number" min="0" step="0.01"></label>
             <label>Glicemia (mg/dL)<input name="glicemia" type="number" min="0" step="0.01"></label>
           </div></section>
@@ -77,7 +80,7 @@
       </section>
 
       <section data-painel="sync" hidden><div class="titulo"><div><p class="sobretitulo">ENVIO AO SERVIDOR</p><h1>Sincronização</h1></div><button id="sincronizar" type="button">Sincronizar agora</button></div>
-        <p id="resumo-sync">Os dados são enviados automaticamente quando o modo Online retorna.</p>
+        <p id="resumo-sync">Os dados são enviados automaticamente quando a conexão com o servidor retorna. As pendências ficam neste dispositivo até a confirmação.</p>
         <div id="fila-operacoes"></div><p id="fila-vazia" class="cartao vazio">Nenhuma operação pendente de envio.</p>
         <p id="logs-pendentes" class="ajuda"></p>
       </section>

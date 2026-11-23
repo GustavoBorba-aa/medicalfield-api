@@ -1,19 +1,33 @@
-const CACHE = 'medicalfield-cliente-v2';
-const ARQUIVOS = ['index.html', 'styles.css', 'app.js', 'api.js', 'banco.js', 'modelo.js', 'repositorio.js', 'conexao.js', 'sincronizacao.js', 'manifest.webmanifest', 'icon.svg'];
+const VERSAO = '20261123.1';
+const CACHE = `medicalfield-cliente-${VERSAO}`;
+const ARQUIVOS = ['index.html', 'styles.css', 'app.js', 'api.js', 'acesso.js', 'banco.js', 'modelo.js', 'validacao.js', 'repositorio.js', 'conexao.js', 'sincronizacao.js', 'reconexao.js', 'manifest.webmanifest', 'icon.svg'];
 const base = new URL('./', self.location.href);
-const permitidos = new Set(ARQUIVOS.map(a => new URL(a, base).href));
+const permitidos = new Set(ARQUIVOS.map(nome => new URL(nome + (/\.(js|css)$/.test(nome) ? `?v=${VERSAO}` : ''), base).href));
+const pagina = new URL('index.html', base);
 self.addEventListener('install', evento => {
-  evento.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...permitidos])).then(() => self.skipWaiting()));
+  // A atualização só fica disponível quando todos os arquivos da mesma versão chegaram.
+  evento.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...permitidos].map(url => new Request(url, { cache: 'reload' })))));
+});
+self.addEventListener('message', evento => {
+  if (evento.data?.tipo === 'ATIVAR_ATUALIZACAO') evento.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate', evento => {
-  evento.waitUntil(Promise.all([
-    caches.keys().then(chaves => Promise.all(chaves.filter(k => k.startsWith('medicalfield-cliente-') && k !== CACHE).map(k => caches.delete(k)))),
-    self.clients.claim()
-  ]));
+  evento.waitUntil(caches.keys().then(chaves => Promise.all(chaves.filter(chave => chave.startsWith('medicalfield-cliente-') && chave !== CACHE)
+    .map(chave => caches.delete(chave)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', evento => {
   const req = evento.request;
-  // Só a interface é armazenada em cache. Login e APIs clínicas seguem pela rede.
-  if (req.method !== 'GET' || !permitidos.has(req.url)) return;
-  evento.respondWith(caches.match(req).then(cache => cache || fetch(req)));
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (req.mode === 'navigate' && url.origin === pagina.origin && url.pathname === pagina.pathname) {
+    // Online recebe a página atual; sem rede reabre a interface completa já instalada.
+    evento.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try { const resposta = await fetch(req); if (resposta.ok) return resposta; return await cache.match(pagina.href) || resposta; }
+      catch { return await cache.match(pagina.href) || Response.error(); }
+    })());
+  } else if (permitidos.has(req.url)) {
+    evento.respondWith(caches.open(CACHE).then(async cache => await cache.match(req) || fetch(req)));
+  }
+  // Login, APIs e registros clínicos nunca entram no cache de arquivos da interface.
 });

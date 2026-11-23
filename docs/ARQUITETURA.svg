@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="920" viewBox="0 0 1400 920">
+<defs><marker id="seta" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#476a70"/></marker></defs>
+<rect width="1400" height="920" fill="#f1f6f5"/>
+<style>text{font-family:Arial,sans-serif;fill:#173b42}.titulo{font-size:29px;font-weight:700}.sub{font-size:16px;fill:#526b70}.cab{font-size:20px;font-weight:700}.linha{font-size:15px}.pequeno{font-size:13px;fill:#526b70}</style>
+<text x="36" y="49" class="titulo">MedicalField | Arquitetura da solução</text>
+<text x="36" y="80" class="sub">Três APIs autônomas em linguagens distintas, com operação local e sincronização autenticada.</text>
+<rect x="395" y="115" width="970" height="630" rx="20" fill="#fff" stroke="#7da89b" stroke-width="2"/>
+<text x="418" y="146" class="cab">VM DA UNIVATES | 177.44.248.45</text>
+<rect x="35" y="175" width="315" height="565" rx="14" fill="#e0f0e9" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="53" y="207" class="cab">Aplicativo do socorrista</text>
+<rect x="55" y="245" width="275" height="115" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="73" y="277" class="cab">Interface web / PWA</text>
+<text x="73" y="307" class="linha">HTML, CSS e JavaScript</text>
+<text x="73" y="331" class="linha">Formulário e consulta local</text>
+<rect x="55" y="410" width="275" height="105" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="73" y="442" class="cab">Banco local IndexedDB</text>
+<text x="73" y="472" class="linha">Dados por profissional</text>
+<text x="73" y="496" class="linha">Gravações sem internet</text>
+<rect x="55" y="565" width="275" height="135" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="73" y="597" class="cab">Fila de sincronização</text>
+<text x="73" y="627" class="linha">Pessoa → prontuário → atendimento</text>
+<text x="73" y="651" class="linha">Chave UUID por operação</text>
+<text x="73" y="675" class="linha">Retoma quando a rede volta</text>
+<path d="M190,360 L190,410" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<path d="M190,515 L190,565" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="58" y="234" class="pequeno">NO DISPOSITIVO</text>
+<rect x="430" y="178" width="900" height="90" rx="14" fill="#e8f1ed" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="448" y="210" class="cab">Acesso HTTPS | Caddy</text>
+<text x="448" y="240" class="linha">Interface e APIs pelo mesmo endereço; processos internos escutam em loopback.</text>
+<path d="M350,300 L380,300 L380,222 L430,222" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="353" y="286" class="pequeno">HTTPS</text>
+<path d="M560,268 L560,330" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="446" y="304" class="pequeno">Rotas Java e interfaces</text>
+<path d="M865,268 L865,330" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="785" y="304" class="pequeno">/pdf-api/*</text>
+<path d="M1180,268 L1180,330" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="1093" y="304" class="pequeno">/email-api/*</text>
+<rect x="430" y="330" width="260" height="180" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="448" y="362" class="cab">API Java</text>
+<text x="448" y="392" class="linha">Spring Boot | Java 21</text>
+<text x="448" y="416" class="linha">127.0.0.1:8080</text>
+<text x="448" y="440" class="linha">Login / JWT e cadastros</text>
+<text x="448" y="464" class="linha">Portal e sincronização</text>
+<text x="448" y="488" class="linha">Auditoria e conflitos</text>
+<rect x="740" y="330" width="250" height="180" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="758" y="362" class="cab">API de PDF</text>
+<text x="758" y="392" class="linha">FastAPI | Python</text>
+<text x="758" y="416" class="linha">127.0.0.1:8001</text>
+<text x="758" y="440" class="linha">Ficha em PDF / download</text>
+<text x="758" y="464" class="linha">ReportLab e dados decimais</text>
+<text x="758" y="488" class="linha">JWT e logs próprios</text>
+<rect x="1040" y="330" width="290" height="180" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="1058" y="362" class="cab">API de e-mail</text>
+<text x="1058" y="392" class="linha">Express | JavaScript / Node.js</text>
+<text x="1058" y="416" class="linha">127.0.0.1:3001</text>
+<text x="1058" y="440" class="linha">PDF anexado por SMTP/TLS</text>
+<text x="1058" y="464" class="linha">Idempotência persistida</text>
+<text x="1058" y="488" class="linha">JWT e logs próprios</text>
+<path d="M690,388 L740,388" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="699" y="376" class="pequeno">PDF</text>
+<path d="M690,430 C708,551 1012,551 1040,430" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="731" y="548" class="pequeno">Java → e-mail: PDF + destinatário</text>
+<path d="M560,510 L560,608" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<path d="M865,510 L865,608" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<path d="M1180,510 L1180,608" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="447" y="552" class="pequeno">Cadastros / auditoria</text>
+<text x="791" y="574" class="pequeno">Logs de acessos</text>
+<text x="1081" y="552" class="pequeno">Envios / logs</text>
+<rect x="430" y="610" width="900" height="105" rx="14" fill="#e8f1ed" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="448" y="642" class="cab">PostgreSQL central</text>
+<text x="448" y="672" class="linha">Pessoas, prontuários, atendimentos, medicamentos e profissionais.</text>
+<text x="448" y="696" class="linha">Auditoria Java + acessos das três APIs + controle de envios.</text>
+<rect x="1040" y="797" width="290" height="90" rx="14" fill="#fff" stroke="#b8cfca" stroke-width="1.5"/>
+<text x="1058" y="829" class="cab">Provedor SMTP</text>
+<text x="1058" y="859" class="linha">Gmail | PDF para destinatário</text>
+<path d="M1330,445 L1380,445 L1380,842 L1330,842" fill="none" stroke="#476a70" stroke-width="2.2" marker-end="url(#seta)"/>
+<text x="1100" y="773" class="pequeno">SMTP com TLS</text>
+<text x="36" y="796" class="cab">Funcionamento offline</text>
+<text x="36" y="826" class="linha">O dispositivo mantém os registros até a confirmação do servidor.</text>
+<text x="36" y="852" class="linha">As APIs e o banco central permanecem na VM; o socorrista não utiliza terminal.</text>
+<text x="36" y="893" class="pequeno">Autenticação: token RS256 emitido pela Java. Logs: data/hora, IP, profissional, método, rota, status e duração.</text>
+</svg>

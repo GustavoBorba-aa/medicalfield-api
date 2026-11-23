@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "MedicalField - API Java - roteiro de estudo",
+    "name": "MedicalField - Java, Python PDF e Node.js Email",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Fluxo executável da API Java. Preencha credencial e senha localmente. Os passos 11 e 12 esperam erros 409 e 404. O lote offline é uma simulação da API; não substitui o aplicativo cliente offline."
+    "description": "Três APIs autenticadas na VM. Execute 01 a 18 para a Java, depois PDF e auditorias. E-mails só são enviados quando enviarEmail=true e destinatario está preenchido. A demonstração offline com GUI está em docs/ROTEIRO-APRESENTACAO.md."
   },
   "auth": {
     "type": "bearer",
@@ -17,11 +17,13 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8080"
+      "value": "https://177.44.248.45",
+      "type": "string"
     },
     {
       "key": "credencial",
-      "value": "SOCORRISTA-DEMO"
+      "value": "SOCORRISTA-ADMIN",
+      "type": "string"
     },
     {
       "key": "senha",
@@ -30,6 +32,31 @@
     },
     {
       "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "destinatario",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "enviarEmail",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "chaveEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pdfBase64",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fichaJson",
       "value": "",
       "type": "string"
     }
@@ -74,10 +101,11 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-        "pm.collectionVariables.unset(\"token\");",
-        "const ids = [\"pessoaId\",\"prontuarioId\",\"atendimentoId\",\"medicamentoId\",\"pessoaOfflineId\",\"prontuarioOfflineId\",\"atendimentoOfflineId\",\"chavePessoa\",\"chaveProntuario\",\"chaveAtendimento\",\"chaveAtualizacao\",\"chaveConflito\",\"operacaoPessoa\",\"operacaoProntuario\",\"operacaoAtendimento\",\"eventoOffline\"];",
+              "pm.collectionVariables.unset(\"token\");",
+              "const ids = [\"pessoaId\",\"prontuarioId\",\"atendimentoId\",\"medicamentoId\",\"pessoaOfflineId\",\"prontuarioOfflineId\",\"atendimentoOfflineId\",\"chavePessoa\",\"chaveProntuario\",\"chaveAtendimento\",\"chaveAtualizacao\",\"chaveConflito\",\"operacaoPessoa\",\"operacaoProntuario\",\"operacaoAtendimento\",\"eventoOffline\"];",
               "ids.forEach(n => pm.collectionVariables.set(n, pm.variables.replaceIn(\"{{$guid}}\")));",
-              "pm.collectionVariables.set(\"horario\", new Date().toISOString());"
+              "pm.collectionVariables.set(\"horario\", new Date().toISOString());",
+              "pm.collectionVariables.set(\"chaveEmail\", pm.variables.replaceIn(\"{{$guid}}\"));"
             ]
           }
         },
@@ -87,7 +115,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
-        "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", pm.response.json().token);"
+              "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", pm.response.json().token);"
             ]
           }
         }
@@ -723,6 +751,536 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 - Python: saúde autenticada",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/pdf-api/saude",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pdf-api",
+            "saude"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 - Node.js: saúde e configuração SMTP",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-api/saude",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-api",
+            "saude"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 - Preparar ficha do atendimento para a API Python",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/detalhe/{{atendimentoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "detalhe",
+            "{{atendimentoId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) { const a=pm.response.json(); pm.collectionVariables.set(\"fichaJson\", JSON.stringify({pessoa:a.prontuario.pessoa,prontuario:a.prontuario,atendimento:a,profissional:a.profissional})); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 - Python: gerar ficha PDF diretamente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/pdf-api/documentos/ficha",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pdf-api",
+            "documentos",
+            "ficha"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{fichaJson}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Retornou PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+              "if (pm.response.code === 200) pm.collectionVariables.set(\"pdfBase64\", require(\"buffer\").Buffer.from(pm.response.stream).toString(\"base64\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 - Java: baixar PDF integrado com Python",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/{{atendimentoId}}/pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "{{atendimentoId}}",
+            "pdf"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"PDF para download\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"attachment\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 - Java: enviar PDF por email (manual)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveEmail}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/{{atendimentoId}}/email",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "{{atendimentoId}}",
+            "email"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"destinatario\": \"{{destinatario}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.collectionVariables.get(\"enviarEmail\") !== \"true\" || !pm.collectionVariables.get(\"destinatario\")) {",
+              "  console.info(\"Envio ignorado: preencha destinatario e enviarEmail=true somente quando quiser enviar uma mensagem real.\");",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 - Repetir email Java sem duplicar (manual)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveEmail}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/atendimento/{{atendimentoId}}/email",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "atendimento",
+            "{{atendimentoId}}",
+            "email"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"destinatario\": \"{{destinatario}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.collectionVariables.get(\"enviarEmail\") !== \"true\" || !pm.collectionVariables.get(\"destinatario\")) {",
+              "  console.info(\"Envio ignorado: preencha destinatario e enviarEmail=true somente quando quiser enviar uma mensagem real.\");",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 - Node.js: consultar envio confirmado (manual)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-api/notificacoes/email/{{chaveEmail}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-api",
+            "notificacoes",
+            "email",
+            "{{chaveEmail}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.collectionVariables.get(\"enviarEmail\") !== \"true\" || !pm.collectionVariables.get(\"destinatario\")) {",
+              "  console.info(\"Envio ignorado: preencha destinatario e enviarEmail=true somente quando quiser enviar uma mensagem real.\");",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Envio aceito pelo SMTP\", () => pm.expect(pm.response.json().status).to.eql(\"ENVIADO\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 - Python: consultar auditoria (administrador)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/pdf-api/auditoria",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pdf-api",
+            "auditoria"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 - Node.js: consultar auditoria (administrador)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-api/auditoria",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-api",
+            "auditoria"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 - Node.js: reenviar diretamente a mesma operação sem duplicar (manual)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{chaveEmail}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/email-api/notificacoes/email",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-api",
+            "notificacoes",
+            "email"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"destinatario\": \"{{destinatario}}\",\n  \"assunto\": \"Ficha de atendimento MedicalField\",\n  \"arquivo\": {\n    \"nome\": \"atendimento-{{atendimentoId}}.pdf\",\n    \"contentType\": \"application/pdf\",\n    \"base64\": \"{{pdfBase64}}\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.collectionVariables.get(\"enviarEmail\") !== \"true\" || !pm.collectionVariables.get(\"destinatario\")) {",
+              "  console.info(\"Envio ignorado: preencha destinatario e enviarEmail=true somente quando quiser enviar uma mensagem real.\");",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Chave reutilizada sem novo envio\", () => pm.expect(pm.response.json().repetido).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sem token: /pessoa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/pessoa",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pessoa"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sem token: /pdf-api/saude",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/pdf-api/saude",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "pdf-api",
+            "saude"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sem token: /email-api/saude",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/email-api/saude",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "email-api",
+            "saude"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
             ]
           }
         }

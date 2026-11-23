@@ -1,0 +1,9 @@
+{
+  "pessoa": {"id":"11111111-1111-4111-8111-111111111111","nome":"Pessoa fictícia de demonstração","documento":null,"dataNascimento":"1990-01-01"},
+  "prontuario": {"id":"22222222-2222-4222-8222-222222222222","alergias":"Não informadas","historico":"Dados exclusivamente fictícios para o trabalho acadêmico."},
+  "profissional": {"id":"33333333-3333-4333-8333-333333333333","nome":"Profissional fictício","credencial":"SOCORRISTA-DEMONSTRACAO","tipoCredencial":"SOCORRISTA"},
+  "atendimento": {"id":"44444444-4444-4444-8444-444444444444","ocorridoEm":"2026-11-22T15:00:00Z","glasgow":15,"protocoloTriagem":"START","classificacao":"VERDE",
+    "sinaisVitais":{"frequenciaCardiaca":80,"frequenciaRespiratoria":18,"pressaoSistolica":120,"pressaoDiastolica":80,"saturacao":98,"temperatura":36.50,"glicemia":90},
+    "observacoes":"Atendimento fictício para validar PDF e e-mail. Não representa uma orientação clínica.",
+    "medicamentos":[{"medicamento":{"id":"55555555-5555-4555-8555-555555555555","nome":"Medicamento fictício de demonstração"},"dose":"0.125000","unidade":"unidade","via":"DEMONSTRACAO","administradoEm":"2026-11-22T15:01:00Z"}]}
+}

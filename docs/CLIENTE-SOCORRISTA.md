@@ -4,9 +4,9 @@ O cliente web fica no mesmo projeto da API Java, em `src/main/resources/static/c
 
 ## Abrir
 
-Execute a Java e abra `/cliente/index.html` no mesmo endereço da aplicação. No computador, normalmente `http://localhost:8080/cliente/index.html`. Na VM, depois de atualizar o JAR e abrir o túnel SSH, `http://127.0.0.1:8081/cliente/index.html`.
+Execute a Java e abra `/cliente/index.html` no mesmo endereço da aplicação. No computador, normalmente `http://localhost:8080/cliente/index.html`. O endereço antigo de teste da VM é `http://127.0.0.1:8081/cliente/index.html`, acessado por túnel SSH. Para o uso sem terminal, ative o acesso direto conforme [ACESSO-VM.md](ACESSO-VM.md). Depois da instalação e validação, o endereço passa a ser `https://177.44.248.45/cliente/index.html`.
 
-Entre com uma credencial profissional cadastrada. O primeiro acesso é online. A senha é enviada à rota de login e não é guardada pelo cliente. A sessão fica nesta aba; o banco local fica separado por profissional. Renovar um token não apaga a fila nem os cadastros locais.
+Entre com uma credencial profissional cadastrada. O primeiro acesso é online e prepara este dispositivo. A senha é enviada à rota de login e não é guardada pelo cliente. Um registro de acesso cifrado permite reabrir o aplicativo com a mesma senha mesmo depois de fechar o navegador sem rede. O banco local fica separado por profissional. Renovar um token não apaga a fila nem os cadastros locais.
 
 Abra o aplicativo como uma página servida pela Java, não como um arquivo HTML. Para disponibilizar a interface offline, o navegador exige HTTPS ou um endereço local como `localhost` e `127.0.0.1`. O acesso pelo túnel SSH atende ao segundo caso. Use o mesmo navegador e endereço durante a demonstração: cada origem tem seu próprio banco local.
 
@@ -33,9 +33,17 @@ Abra o aplicativo como uma página servida pela Java, não como um arquivo HTML.
 
 O registro, a operação pendente e seu evento de log são gravados na mesma transação local. Cada operação possui UUID próprio, mantido quando há timeout ou interrupção. O servidor usa esse UUID para impedir duplicações. Uma operação dependente aguarda a confirmação da anterior.
 
+O cliente distingue falta de rede, simulador offline e servidor indisponível. Se a rede voltar antes da API, a sincronização tenta novamente automaticamente: após 5, 10, 20, 40 e até 60 segundos entre falhas. Não é necessário outro evento online nem apertar o botão para destravar a fila. Com o app aberto, voltar para ele também antecipa uma tentativa. Sem pendências, há uma verificação leve de acesso por minuto; a leitura completa dos cadastros ocorre a cada cinco minutos ou quando solicitada.
+
+Se o token vencer ou o servidor recusar o acesso, as tentativas automáticas param e o app solicita renovar o login. O banco local e as operações continuam guardados; o botão Continuar atendimento local permite voltar ao formulário. Todas as requisições clínicas continuam autenticadas.
+
 A leitura do servidor não sobrescreve os registros que têm alterações locais pendentes. As versões do formulário são mantidas para que uma mudança concorrente seja detectada. Um reenvio após revisão de conflito usa outra chave e a versão recebida do servidor. Logs só saem da fila depois da confirmação do backend.
 
-O Service Worker guarda somente os arquivos da interface. Respostas de login e APIs clínicas não são colocadas no cache da interface. Os registros clínicos ficam no banco local separado por profissional. Encerrar a sessão mantém os dados e pendências desse profissional para o próximo acesso online. Após fechar a aba, o usuário precisará autenticar novamente para abrir a sessão.
+O Service Worker guarda somente os arquivos da interface. Respostas de login e APIs clínicas não são colocadas nesse cache. Os registros clínicos ficam no banco local separado por profissional.
+
+Depois de uma entrada online, o acesso deste profissional é preparado no IndexedDB. O token e o perfil ficam cifrados com AES-GCM; a chave é derivada da senha por PBKDF2 com salt aleatório e 600 mil iterações. A senha e a chave de decifragem não são armazenadas. Ao fechar e reabrir o navegador sem rede, entre com a credencial e a senha da última entrada online para abrir o perfil local e continuar registrando. O primeiro acesso em outro dispositivo continua precisando de internet.
+
+A autenticação local libera o banco embarcado, sem criar uma autorização nova no servidor. Todas as chamadas remotas continuam exigindo o JWT válido. Se ele vencer durante o atendimento sem sinal, os registros continuam disponíveis; quando a rede voltar, renove o acesso para retomar o envio. Uma recusa 401/403 online não é contornada pelo perfil local. Uma nova entrada online atualiza o acesso cifrado, inclusive após troca de senha.
 
 ## Organização do código e padrões
 
@@ -48,6 +56,8 @@ O Service Worker guarda somente os arquivos da interface. Respostas de login e A
 | `modelo.js` | Dados, dependências, versões e decisões de conflito. |
 | `conexao.js` | Observer de conectividade real e simulada. |
 | `sincronizacao.js` | Facade da fila, atualização de cadastros e envio de logs. |
+| `reconexao.js` | Agenda novas tentativas sem depender de outro evento de rede. |
+| `acesso.js` | Prepara o acesso cifrado e verifica a senha ao reabrir sem rede. |
 | `sw.js` | Arquivos da interface disponíveis offline. |
 
 A política Strategy de rejeitar versão antiga continua no servidor Java. A escolha de revisão é mostrada no cliente. Os outros padrões existentes na Java são preservados.
@@ -62,7 +72,7 @@ Os testes da fila e do adapter HTTP usam o executor nativo do Node.js, sem depen
 node --test src/test/js/cliente.test.mjs
 ```
 
-O Node.js é usado apenas para esses testes; a Java serve o aplicativo no uso normal.
+O Node.js executa esses testes da interface. A Java serve o aplicativo no uso normal; separadamente, a API Node.js em `servicos/email-api` é responsável pelo envio de e-mail.
 
 ## Atualizar a VM
 
@@ -87,6 +97,8 @@ systemctl status medicalfield --no-pager
 
 O arquivo de ambiente, banco central e chaves existentes continuam sendo usados. O novo cliente só aparece na VM depois de instalar o JAR atualizado.
 
-## Etapas restantes do trabalho
+## Integração com as três APIs
 
-As APIs externas reais de PDF e e-mail, com autenticação e logs próprios, continuam pendentes. As rotas e botões do portal Java já preparam essa integração. Ainda é necessário atualizar a implantação na VM, consolidar o desenho da arquitetura e executar o roteiro completo com os três serviços.
+As APIs reais de PDF e e-mail estão em `servicos/pdf-api` e `servicos/email-api`, executando na VM com autenticação e logs próprios. O portal oferece download da ficha e envio do PDF anexado. Consulte `API-SERVICOS.md`, `ARQUITETURA.md` e `ROTEIRO-APRESENTACAO.md` para os contratos, o desenho e os 17 passos do enunciado.
+
+As revisões destacam o campo inválido, mostram o medicamento e o valor salvo e oferecem um atalho até o campo. O valor da dose é preservado como decimal, sem arredondamento automático. Uma atualização do aplicativo aguarda o salvamento da ficha em preenchimento e preserva o banco local.

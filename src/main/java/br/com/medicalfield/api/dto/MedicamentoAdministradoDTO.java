@@ -11,7 +11,9 @@ public class MedicamentoAdministradoDTO {
     @NotNull
     private UUID medicamentoId;
 
-    @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 12, fraction = 6)
+    @NotNull(message = "Informe a dose do medicamento")
+    @DecimalMin(value = "0", inclusive = false, message = "A dose do medicamento deve ser maior que zero")
+    @Digits(integer = 12, fraction = 6, message = "A dose do medicamento aceita até {integer} algarismos na parte inteira e {fraction} casas decimais")
     private BigDecimal dose;
 
     @NotBlank @Size(max = 30)

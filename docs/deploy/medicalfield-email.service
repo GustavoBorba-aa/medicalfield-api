@@ -1,0 +1,25 @@
+[Unit]
+Description=MedicalField API Email Node.js
+After=network-online.target postgresql.service medicalfield.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/opt/medicalfield/servicos/email-api
+EnvironmentFile=/etc/medicalfield/email.env
+ExecStart=/opt/medicalfield/node-v24.22.3/bin/node src/servidor.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=192M
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

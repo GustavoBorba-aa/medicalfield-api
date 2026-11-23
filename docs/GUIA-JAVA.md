@@ -6,7 +6,7 @@ Comece pelo fluxo de uma pessoa até um atendimento. Autenticação, logs e sinc
 
 Abra o módulo `medicalfield-api` no IntelliJ, use o Java 21 e execute `MedicalfieldApiApplication` com o perfil `local`. As variáveis do PostgreSQL estão descritas no README. Esse perfil atualiza as tabelas existentes sem apagar os registros.
 
-O acesso de demonstração fica no arquivo local `.local/acesso-demo.json`. Use seus campos `credencial` e `senha` no portal e no Postman.
+Use a credencial profissional e a senha configuradas no seu ambiente. As senhas ficam em arquivos privados fora do Git; não há senha de demonstração no código. Para testar a implantação atual, abra os links HTTPS descritos em `ACESSO-VM.md`.
 
 ## 2. Criar um atendimento pelo Postman
 
@@ -64,8 +64,8 @@ Os passos 11 e 12 do Postman demonstram respostas esperadas 409 e 404. Os passos
 
 O cliente web aplica Observer de conectividade em conexao.js e separa os repositórios local e remoto. O Observer da Java cuida da auditoria no servidor.
 
-## Limite desta etapa
+## Como a Java participa da solução completa
 
 A Java fornece o cadastro e a consulta dos atendimentos, autenticação, auditoria, sincronização no servidor e portal administrativo. As rotas de PDF e e-mail chamam os contratos das outras APIs. Sem esses serviços, elas retornam erro de indisponibilidade; não geram um PDF nem enviam uma mensagem por conta própria.
 
-Para o trabalho completo ainda serão necessários os dois serviços externos, a atualização da implantação na VM e o roteiro de testes com todos os componentes.
+Os serviços externos já estão implementados em `servicos/pdf-api` (Python) e `servicos/email-api` (Node.js), instalados na VM e validados com a Java. Para estudar o restante, consulte `API-SERVICOS.md` e `ARQUITETURA.md`. O roteiro completo e seus resultados estão em `ROTEIRO-APRESENTACAO.md` e `validacao/RESULTADOS.md`.

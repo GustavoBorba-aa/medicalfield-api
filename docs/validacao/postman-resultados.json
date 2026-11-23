@@ -1,0 +1,52 @@
+{
+  "data": "2026-11-22T21:06:11.760Z",
+  "estatisticas": {
+    "iterations": {
+      "total": 1,
+      "pending": 0,
+      "failed": 0
+    },
+    "items": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "scripts": {
+      "total": 33,
+      "pending": 0,
+      "failed": 0
+    },
+    "prerequests": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "requests": {
+      "total": 28,
+      "pending": 0,
+      "failed": 0
+    },
+    "tests": {
+      "total": 28,
+      "pending": 0,
+      "failed": 0
+    },
+    "assertions": {
+      "total": 34,
+      "pending": 0,
+      "failed": 0
+    },
+    "testScripts": {
+      "total": 28,
+      "pending": 0,
+      "failed": 0
+    },
+    "prerequestScripts": {
+      "total": 5,
+      "pending": 0,
+      "failed": 0
+    }
+  },
+  "falhas": [],
+  "enviosExternos": "Desativados nesta execução; o único envio real pertence ao roteiro da GUI."
+}

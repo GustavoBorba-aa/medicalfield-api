@@ -20,7 +20,7 @@
  *
  * <p>O módulo Java fornece a API REST e o portal administrativo. O perfil local
  * prepara as tabelas de estudo e o primeiro acesso. O README e a coleção do Postman
- * mostram o fluxo completo de atendimento. Cliente offline, APIs Python/Node
- * e implantação na VM pertencem às etapas seguintes.</p>
+ * mostram o fluxo completo de atendimento. O cliente offline está nos recursos
+ * estáticos; as APIs Python/Node estão em servicos e executam na VM.</p>
  */
 package br.com.medicalfield.api;

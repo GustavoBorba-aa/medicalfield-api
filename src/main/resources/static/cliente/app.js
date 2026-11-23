@@ -1,16 +1,21 @@
-import { BancoLocal } from './banco.js';
-import { ApiRemota } from './api.js';
-import { Conexao } from './conexao.js';
-import { RepositorioAtendimentos } from './repositorio.js';
-import { Sincronizacao } from './sincronizacao.js';
-import { novoId, estadoInicial } from './modelo.js';
+import { BancoLocal } from './banco.js?v=20261123.1';
+import { ApiRemota } from './api.js?v=20261123.1';
+import { Conexao } from './conexao.js?v=20261123.1';
+import { RepositorioAtendimentos } from './repositorio.js?v=20261123.1';
+import { Sincronizacao } from './sincronizacao.js?v=20261123.1';
+import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261123.1';
+import { SincronizacaoAutomatica } from './reconexao.js?v=20261123.1';
+import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261123.1';
+import { AcessoLocal } from './acesso.js?v=20261123.1';
 
 const $ = seletor => document.querySelector(seletor);
 const ficha = $('#ficha');
 const conexao = new Conexao();
+const acessoLocal = new AcessoLocal();
 const vitais = ['frequenciaCardiaca', 'frequenciaRespiratoria', 'pressaoSistolica', 'pressaoDiastolica', 'saturacao', 'temperatura', 'glicemia'];
-let sessao, banco, repositorio, sincronizacao, estado = estadoInicial();
+let sessao, banco, repositorio, sincronizacao, automatica, estado = estadoInicial();
 let pessoaId = null, prontuarioId = null, atendimentoId = null, versoes = {};
+let fichaAlterada = false, errosServidor = [], registroServiceWorker, atualizacaoSolicitada = false;
 
 function elemento(tag, texto, classe) {
   const el = document.createElement(tag);
@@ -38,13 +43,83 @@ function campo(nome) { return ficha.elements.namedItem(nome); }
 function abrirAba(nome) {
   document.querySelectorAll('[data-painel]').forEach(p => { p.hidden = p.dataset.painel !== nome; });
   document.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.aba === nome));
+  $('.abas').scrollIntoView({ block: 'start' });
 }
+
+function caminhoCampo(input) {
+  if (input.dataset.caminho) return input.dataset.caminho;
+  return vitais.includes(input.name) ? `sinaisVitais.${input.name}` : input.name;
+}
+function inputDoCampo(caminho) {
+  return [...ficha.querySelectorAll('input,select,textarea')].find(input => caminhoCampo(input) === caminho);
+}
+function irAoCampo(caminho) {
+  const input = inputDoCampo(caminho);
+  if (input) { input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true }); }
+}
+function rotuloCampo(input) {
+  const texto = input.closest('label')?.firstChild?.textContent.trim() || input.name || 'Campo';
+  const med = /^medicamentos\[(\d+)\]/.exec(caminhoCampo(input));
+  return med ? `Medicamento ${Number(med[1]) + 1} — ${texto}` : texto;
+}
+function errosDoFormulario() {
+  const erros = [];
+  for (const input of ficha.querySelectorAll('input,select,textarea')) {
+    if (input.disabled || input.dataset.campo === 'dose' || !input.willValidate || input.validity.valid) continue;
+    const v = input.validity;
+    const texto = v.valueMissing ? 'Preencha este campo.' : v.rangeUnderflow ? `O mínimo permitido é ${input.min}.`
+      : v.rangeOverflow ? `O máximo permitido é ${input.max}.` : v.stepMismatch ? (input.step === '1' ? 'Informe um número inteiro.' : 'Use até 2 casas decimais.')
+      : v.tooLong ? `Use até ${input.maxLength} caracteres.` : 'Confira o valor informado.';
+    erros.push({ campo: caminhoCampo(input), rotulo: rotuloCampo(input), mensagem: texto });
+  }
+  if (!campo('nome').value.trim() && !erros.some(e => e.campo === 'nome')) erros.push({ campo: 'nome', rotulo: 'Nome', mensagem: 'Informe o nome da pessoa.' });
+  const medicamentos = [...$('#medicamentos-atendimento').children].map(linha => ({
+    dose: linha.querySelector('[data-campo="dose"]').value, medicamentoId: linha.querySelector('[data-campo="medicamentoId"]').value
+  }));
+  erros.push(...errosDasDoses({ medicamentos }, estado.medicamentos));
+  return erros;
+}
+function mostrarErrosFicha(erros, focar = false) {
+  ficha.querySelectorAll('.erro-campo').forEach(el => el.remove());
+  ficha.querySelectorAll('[aria-invalid]').forEach(input => { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); });
+  const lista = $('#lista-erros-ficha'); lista.replaceChildren();
+  for (const [indice, erro] of erros.entries()) {
+    const input = inputDoCampo(erro.campo);
+    const texto = `${erro.rotulo}${erro.valor !== undefined ? ' (valor: ' + erro.valor + ')' : ''}: ${erro.mensagem}`;
+    const li = elemento('li');
+    li.append(input ? botao(texto, () => irAoCampo(erro.campo), 'link-erro') : elemento('span', texto)); lista.append(li);
+    if (input) {
+      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', `erro-campo-${indice}`);
+      const ajuda = elemento('small', erro.mensagem, 'erro-campo'); ajuda.id = `erro-campo-${indice}`;
+      input.closest('label').append(ajuda);
+    }
+  }
+  $('#erros-ficha').hidden = !erros.length;
+  if (focar && erros.length) {
+    $('#erros-ficha').scrollIntoView({ block: 'start' }); $('#erros-ficha').focus({ preventScroll: true });
+  }
+}
+function revalidarFicha(focar = false) {
+  const erros = errosDoFormulario();
+  for (const erro of errosServidor) if (!erros.some(e => e.campo === erro.campo)) erros.push(erro);
+  mostrarErrosFicha(erros, focar);
+  return erros;
+}
+function atualizarBotaoVersao() {
+  $('#atualizar-app').disabled = fichaAlterada;
+  $('#texto-atualizacao').textContent = fichaAlterada ? 'Há uma atualização disponível. Salve a ficha antes de atualizar o aplicativo.' : 'Há uma atualização do aplicativo disponível. Seus registros locais serão mantidos.';
+}
+ficha.addEventListener('input', evento => {
+  fichaAlterada = true; atualizarBotaoVersao();
+  errosServidor = errosServidor.filter(e => e.campo && e.campo !== caminhoCampo(evento.target));
+  if (!$('#erros-ficha').hidden) revalidarFicha();
+});
 document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 
 function atualizarRede() {
   $('#modo-offline').checked = conexao.simularOffline;
-  $('#status-rede').textContent = conexao.online ? 'Online' : 'Offline';
-  $('#status-rede').className = `selo ${conexao.online ? '' : 'offline'}`;
+  $('#status-rede').textContent = conexao.descricao;
+  $('#status-rede').className = `selo ${conexao.online && conexao.servidorDisponivel ? '' : 'offline'}`;
   $('#sincronizar').disabled = !conexao.online || Boolean(sincronizacao?.execucao);
   $('#atualizar-cadastros').disabled = !conexao.online || Boolean(sincronizacao?.execucao);
   $('#sair').disabled = Boolean(sincronizacao?.execucao);
@@ -84,10 +159,13 @@ $('#pessoa-existente').addEventListener('change', e => {
 });
 
 function novaFicha() {
+  errosServidor = []; fichaAlterada = false; mostrarErrosFicha([]); atualizarBotaoVersao();
   ficha.reset(); pessoaId = prontuarioId = atendimentoId = null; versoes = {};
   $('#pessoa-existente').value = '';
   $('#pessoa-existente').disabled = false;
   $('#titulo-ficha').textContent = 'Registrar atendimento';
+  $('[data-aba="cadastro"]').textContent = 'Novo atendimento';
+  ficha.querySelector('[type="submit"]').textContent = 'Salvar atendimento';
   $('#medicamentos-atendimento').replaceChildren();
   campo('ocorridoEm').value = dataCampo();
   campo('dataNascimento').max = new Date().toLocaleDateString('en-CA');
@@ -98,31 +176,48 @@ $('#novo-na-lista').addEventListener('click', () => { novaFicha(); abrirAba('cad
 
 function medicamentoLinha(item = {}) {
   const linha = elemento('div', undefined, 'med-linha');
+  const indice = $('#medicamentos-atendimento').children.length;
+  const medicamentoAtual = estado.medicamentos.find(m => m.id === item.medicamentoId);
+  linha.append(elemento('h3', `Medicamento ${indice + 1}${medicamentoAtual ? ' · ' + medicamentoAtual.nome : ''}`, 'med-titulo'));
   for (const [nome, titulo, tipo] of [
-    ['medicamentoId', 'Medicamento', 'select'], ['dose', 'Dose', 'number'],
+    ['medicamentoId', 'Medicamento', 'select'], ['dose', 'Dose', 'text'],
     ['unidade', 'Unidade', 'text'], ['via', 'Via', 'text'], ['administradoEm', 'Data e hora', 'datetime-local']
   ]) {
     const label = elemento('label', titulo);
     const input = elemento(tipo === 'select' ? 'select' : 'input');
     input.dataset.campo = nome; input.required = true;
+    input.dataset.caminho = `medicamentos[${indice}].${nome}`;
     if (tipo !== 'select') input.type = tipo;
-    if (nome === 'dose') { input.min = '0.000001'; input.max = '999999999999.999999'; input.step = '0.000001'; }
-    if (nome === 'unidade' || nome === 'via') input.maxLength = 40;
+    if (nome === 'dose') { input.inputMode = 'decimal'; input.maxLength = 64; input.placeholder = 'Informe a dose'; input.autocomplete = 'off'; }
+    if (nome === 'unidade' || nome === 'via') input.maxLength = nome === 'unidade' ? 30 : 50;
     if (tipo === 'select') preencherSelect(input, estado.medicamentos.filter(m => m.ativo || m.id === item.medicamentoId).map(m => [m.id, m.nome]), 'Selecione');
     input.value = nome === 'administradoEm' ? dataCampo(item[nome]) : item[nome] ?? '';
-    label.append(input); linha.append(label);
+    label.append(input);
+    if (nome === 'dose') label.append(elemento('small', 'Até 12 algarismos inteiros e 6 casas decimais.', 'ajuda'));
+    linha.append(label);
   }
   linha.querySelector('select').addEventListener('change', e => {
     const medicamento = estado.medicamentos.find(m => m.id === e.target.value);
     linha.querySelector('[data-campo="unidade"]').value = medicamento?.unidade ?? '';
+    const n = [...$('#medicamentos-atendimento').children].indexOf(linha) + 1;
+    linha.querySelector('.med-titulo').textContent = `Medicamento ${n}${medicamento ? ' · ' + medicamento.nome : ''}`;
   });
-  linha.append(botao('Remover', () => linha.remove()));
+  linha.append(botao('Remover', () => {
+    linha.remove(); fichaAlterada = true; atualizarBotaoVersao();
+    [...$('#medicamentos-atendimento').children].forEach((med, n) => {
+      med.querySelector('.med-titulo').textContent = `Medicamento ${n + 1}`;
+      med.querySelectorAll('[data-campo]').forEach(input => { input.dataset.caminho = `medicamentos[${n}].${input.dataset.campo}`; });
+    });
+    errosServidor = errosServidor.filter(e => !e.campo?.startsWith('medicamentos['));
+    revalidarFicha();
+  }));
   $('#medicamentos-atendimento').append(linha);
 }
-$('#adicionar-medicamento').addEventListener('click', () => medicamentoLinha());
+$('#adicionar-medicamento').addEventListener('click', () => { medicamentoLinha(); fichaAlterada = true; atualizarBotaoVersao(); });
 
 function editarAtendimento(id) {
   novaFicha();
+  mensagem('');
   const atendimento = estado.atendimentos.find(a => a.id === id);
   const prontuario = estado.prontuarios.find(p => p.id === atendimento?.prontuarioId);
   if (!atendimento || !prontuario) throw new Error('Prontuário indisponível neste dispositivo. Atualize os cadastros.');
@@ -131,17 +226,23 @@ function editarAtendimento(id) {
   $('#pessoa-existente').disabled = true;
   atendimentoId = id; versoes.atendimento = atendimento.versao;
   $('#titulo-ficha').textContent = 'Revisar atendimento';
+  $('[data-aba="cadastro"]').textContent = 'Revisar atendimento';
+  ficha.querySelector('[type="submit"]').textContent = 'Salvar correções';
   for (const nome of ['glasgow', 'protocoloTriagem', 'observacoes']) campo(nome).value = atendimento[nome] ?? '';
   preencherCores(atendimento.classificacao);
   campo('ocorridoEm').value = dataCampo(atendimento.ocorridoEm);
   for (const nome of vitais) campo(nome).value = atendimento.sinaisVitais?.[nome] ?? '';
   atendimento.medicamentos.forEach(medicamentoLinha);
   abrirAba('cadastro');
+  const pendencias = estado.fila.filter(op => op.estado === 'ERRO' && [atendimento.id, prontuario.id, pessoaId].includes(op.id));
+  errosServidor = pendencias.flatMap(op => errosDaPendencia(op, estado.medicamentos));
+  if (pendencias.length) revalidarFicha(true);
 }
 
 ficha.addEventListener('submit', async evento => {
   evento.preventDefault(); const salvar = ficha.querySelector('[type="submit"]'); salvar.disabled = true;
   try {
+    if (revalidarFicha(true).length) return;
     const nome = campo('nome').value.trim();
     if (!nome) throw new Error('Informe o nome da pessoa.');
     const paciente = { id: pessoaId ?? novoId(), versao: versoes.pessoa, nome,
@@ -151,7 +252,7 @@ ficha.addEventListener('submit', async evento => {
     const sinais = Object.fromEntries(vitais.map(n => [n, campo(n).value === '' ? null : Number(campo(n).value)]));
     const medicamentos = [...$('#medicamentos-atendimento').children].map(linha => {
       const valores = Object.fromEntries([...linha.querySelectorAll('[data-campo]')].map(el => [el.dataset.campo, el.value]));
-      return { ...valores, dose: Number(valores.dose), administradoEm: new Date(valores.administradoEm).toISOString() };
+      return { ...valores, dose: validarDose(valores.dose).valor, administradoEm: new Date(valores.administradoEm).toISOString() };
     });
     const atendimento = { id: atendimentoId ?? novoId(), versao: versoes.atendimento, prontuarioId: prontuario.id,
       ocorridoEm: new Date(campo('ocorridoEm').value).toISOString(),
@@ -176,7 +277,10 @@ function renderAtendimentos() {
     const linha = elemento('tr');
     for (const texto of [pessoa?.nome ?? 'Pessoa ainda não recebida', dataTexto(atendimento.ocorridoEm), `${atendimento.protocoloTriagem} / ${atendimento.classificacao}`]) linha.append(elemento('td', texto));
     const status = elemento('td'); status.append(selo(revisao ? 'Revisar' : relacionadas.length ? 'Pendente' : 'Sincronizado', revisao ? 'erro' : relacionadas.length ? 'pendente' : ''));
-    const acao = elemento('td'); acao.append(botao('Abrir ficha', () => editarAtendimento(atendimento.id)));
+    const acao = elemento('td'), acoes = elemento('div', undefined, 'acoes-linha');
+    acoes.append(botao('Abrir ficha', () => editarAtendimento(atendimento.id)));
+    if (revisao) acoes.append(botao('Ver motivo', () => verMotivo(relacionadas.find(op => op.estado !== 'PENDENTE').operacaoId)));
+    acao.append(acoes);
     linha.append(status, acao); corpo.append(linha);
   }
   $('#sem-atendimentos').hidden = estado.atendimentos.length > 0;
@@ -229,12 +333,18 @@ function renderFila() {
   const pendentes = new Set(estado.fila.map(op => op.operacaoId));
   for (const op of estado.fila) {
     const cartao = elemento('article', undefined, 'cartao operacao');
+    cartao.id = `operacao-${op.operacaoId}`; cartao.tabIndex = -1;
     const titulo = elemento('div', undefined, 'titulo');
     const nomes = { PESSOA: 'Pessoa', PRONTUARIO: 'Prontuário', ATENDIMENTO: 'Atendimento' };
     const bloqueada = op.estado === 'PENDENTE' && op.dependencias.some(id => pendentes.has(id));
     titulo.append(elemento('h2', `${nomes[op.tipo]} · ${op.acao === 'CRIAR' ? 'Cadastro' : 'Alteração'}`), selo(op.estado === 'CONFLITO' ? 'Conflito' : op.estado === 'ERRO' ? 'Revisar' : bloqueada ? 'Aguardando etapa anterior' : 'Pendente', op.estado === 'PENDENTE' ? 'pendente' : 'erro'));
-    cartao.append(titulo, elemento('p', `Salvo em ${dataTexto(op.criadoEm)}`, 'detalhe'));
-    if (op.erro) cartao.append(elemento('p', op.erro, 'erro-texto'));
+    const { atendimento, pessoa } = fichaDaPendencia(estado, op);
+    cartao.append(titulo, elemento('p', `Pessoa: ${pessoa?.nome ?? 'Não identificada neste dispositivo'}`),
+      elemento('p', `Salvo em ${dataTexto(op.criadoEm)}`, 'detalhe'));
+    if (op.erro) {
+      for (const erro of errosDaPendencia(op, estado.medicamentos)) cartao.append(elemento('p',
+        `${erro.rotulo}${erro.valor !== undefined ? ' (valor: ' + erro.valor + ')' : ''}: ${erro.mensagem}`, 'erro-texto'));
+    }
     if (op.estado === 'CONFLITO' && op.acao === 'ATUALIZAR' && op.registroServidor) {
       const envoltorio = elemento('div', undefined, 'tabela'); envoltorio.append(comparacao(op)); cartao.append(envoltorio);
       const acoes = elemento('div', undefined, 'acoes');
@@ -244,14 +354,28 @@ function renderFila() {
         if (!window.confirm('Usar a versão do servidor e abandonar as alterações locais deste registro? Os demais registros serão mantidos.')) return;
         await sincronizacao.revisar(op.operacaoId, false); await atualizar(); await sincronizar();
       })); cartao.append(acoes);
-    } else if (op.estado === 'ERRO') cartao.append(botao('Tentar novamente', async () => {
-      await banco.alterar(atual => { const item = atual.fila.find(o => o.operacaoId === op.operacaoId); if (item) item.estado = 'PENDENTE'; });
-      await sincronizar();
-    }));
+    } else if (op.estado === 'ERRO') {
+      const acoes = elemento('div', undefined, 'acoes');
+      if (atendimento) acoes.append(botao('Corrigir ficha', () => {
+        editarAtendimento(atendimento.id);
+        mensagem('Confira os campos destacados na ficha e salve para reenviar.', true);
+      }));
+      acoes.append(botao('Tentar novamente', async () => {
+        await banco.alterar(atual => { const item = atual.fila.find(o => o.operacaoId === op.operacaoId); if (item) item.estado = 'PENDENTE'; });
+        await sincronizar();
+      }));
+      cartao.append(acoes);
+    }
     fila.append(cartao);
   }
   $('#fila-vazia').hidden = estado.fila.length > 0;
   $('#logs-pendentes').textContent = `${estado.logs.length} evento(s) local(is) aguardando confirmação de envio.`;
+}
+
+function verMotivo(operacaoId) {
+  abrirAba('sync');
+  const cartao = document.getElementById(`operacao-${operacaoId}`);
+  if (cartao) { cartao.scrollIntoView({ block: 'center' }); cartao.focus({ preventScroll: true }); }
 }
 
 async function atualizar(texto) {
@@ -264,20 +388,23 @@ async function atualizar(texto) {
   $('#ultima-atualizacao').textContent = dataTexto(estado.ultimoSync);
   renderAtendimentos(); renderCadastros(); renderFila(); atualizarRede();
 }
-async function sincronizar() {
+async function sincronizar(automatico = false) {
   if (!sincronizacao || !conexao.online) return;
   try {
     const tarefa = sincronizacao.executar(); atualizarRede(); await tarefa;
     await atualizar();
     const texto = estado.fila.length ? `Dados atualizados. Há ${estado.fila.length} operação(ões) pendente(s); consulte Sincronização.` : 'Dados atualizados. Todas as operações locais foram sincronizadas.';
-    $('#resumo-sync').textContent = texto; mensagem(texto);
+    $('#resumo-sync').textContent = texto;
+    if (!automatico && $('#erros-ficha').hidden) mensagem(texto, estado.fila.some(op => op.estado !== 'PENDENTE'));
+    return null;
   } catch (erro) {
     mensagem(erro.message, true); $('#resumo-sync').textContent = erro.message;
-    if (erro.status === 401) $('#renovar').hidden = false;
+    if (erro.status === 401 || erro.status === 403) $('#renovar').hidden = false;
+    return erro;
   } finally { atualizarRede(); }
 }
-$('#sincronizar').addEventListener('click', sincronizar);
-$('#atualizar-cadastros').addEventListener('click', sincronizar);
+$('#sincronizar').addEventListener('click', () => sincronizar());
+$('#atualizar-cadastros').addEventListener('click', () => sincronizar());
 $('#modo-offline').addEventListener('change', e => conexao.alterarSimulacao(e.target.checked));
 conexao.assinar(async online => {
   atualizarRede();
@@ -285,34 +412,55 @@ conexao.assinar(async online => {
   try {
     await repositorio.registrarAcao(online ? 'REDE_ONLINE' : 'REDE_OFFLINE', conexao.simularOffline ? 'Simulador de conectividade' : 'Estado da conexão do dispositivo');
     await atualizar();
-    if (online) await sincronizar();
+    if (online) automatica?.solicitar();
     else mensagem('Modo offline. Você pode continuar registrando os atendimentos neste dispositivo.');
   } catch (erro) { mensagem(erro.message, true); }
 });
 
 async function iniciarSessao(novaSessao, restaurar = false) {
   const anterior = sessao?.profissional.id;
+  automatica?.parar();
+  if (sincronizacao?.execucao) await sincronizacao.execucao.catch(() => {});
   banco?.fechar();
   sessao = novaSessao;
   const sessaoAtual = novaSessao;
   banco = await new BancoLocal(sessao.profissional.id).abrir();
   repositorio = new RepositorioAtendimentos(banco);
-  sincronizacao = new Sincronizacao(banco, new ApiRemota(conexao, () => sessaoAtual), conexao, atualizar);
+  const bancoAtual = banco;
+  const apiAtual = new ApiRemota(conexao, () => sessaoAtual);
+  sincronizacao = new Sincronizacao(bancoAtual, apiAtual, conexao, atualizar);
   sessionStorage.setItem('mf-sessao', JSON.stringify(sessao));
   $('#acesso').hidden = true; $('#cliente').hidden = false; $('#sair').hidden = false; $('#renovar').hidden = true;
   $('#profissional').textContent = `${sessao.profissional.nome} · ${sessao.profissional.credencial}`;
   await atualizar();
   if (!restaurar && anterior !== sessao.profissional.id) novaFicha();
   if (restaurar) novaFicha();
-  await sincronizar();
+  automatica = new SincronizacaoAutomatica(conexao, async () => {
+    if (sessao !== sessaoAtual) return null;
+    const local = await bancoAtual.ler();
+    if (sessao !== sessaoAtual) return null;
+    if (local.fila.length || local.logs.length || !conexao.servidorDisponivel || !local.ultimoSync ||
+        Date.now() - Date.parse(local.ultimoSync) > 300000) return sincronizar(true);
+    try { await apiAtual.profissional(); if (sessao === sessaoAtual) atualizarRede(); return null; }
+    catch (erro) {
+      if (sessao === sessaoAtual) {
+        mensagem(erro.message, true); atualizarRede();
+        if (erro.status === 401 || erro.status === 403) $('#renovar').hidden = false;
+      }
+      return erro;
+    }
+  });
+  automatica.iniciar();
 }
 $('#login').addEventListener('submit', async evento => {
   evento.preventDefault(); const form = evento.currentTarget; const enviar = form.querySelector('button'); enviar.disabled = true;
   try {
-    const resposta = await new ApiRemota(conexao, () => null).pedir('/auth/login', { metodo: 'POST', publico: true,
-      dados: { credencial: form.elements.credencial.value.trim(), senha: form.elements.senha.value } });
+    const apiLogin = new ApiRemota(conexao, () => null);
+    const resposta = await acessoLocal.autenticar(form.elements.credencial.value, form.elements.senha.value,
+      conexao.online, (credencial, senha) => apiLogin.entrar(credencial.trim(), senha));
     form.elements.senha.value = '';
     await iniciarSessao(resposta);
+    if (resposta.acessoLocal) mensagem('Acesso local aberto. Você pode registrar atendimentos sem conexão. O envio será retomado quando o servidor estiver acessível; se o token vencer, renove o acesso online.');
   } catch (erro) { mensagem(erro.message, true); }
   finally { enviar.disabled = false; }
 });
@@ -320,21 +468,59 @@ $('#renovar').addEventListener('click', () => {
   if (sincronizacao?.execucao) return;
   $('#acesso').hidden = false; $('#cliente').hidden = true;
   $('#login').elements.credencial.value = sessao.profissional.credencial;
+  $('#voltar-local').hidden = false;
+});
+$('#voltar-local').addEventListener('click', () => {
+  if (sessao) { $('#acesso').hidden = true; $('#cliente').hidden = false; }
 });
 $('#sair').addEventListener('click', () => {
   if (sincronizacao?.execucao) return;
-  banco?.fechar(); banco = repositorio = sincronizacao = sessao = null;
+  automatica?.parar();
+  banco?.fechar(); banco = repositorio = sincronizacao = sessao = automatica = null;
   sessionStorage.removeItem('mf-sessao');
   $('#acesso').hidden = false; $('#cliente').hidden = true; $('#sair').hidden = true; $('#renovar').hidden = true;
   $('#profissional').textContent = '';
-  mensagem('Sessão encerrada. Os registros locais e pendências permanecem guardados para o mesmo profissional.');
+  $('#voltar-local').hidden = true;
+  mensagem('Sessão encerrada. Registros e pendências permanecem guardados. Entre com sua credencial e senha para reabrir o acesso neste dispositivo, inclusive sem conexão.');
 });
+window.addEventListener('focus', () => automatica?.solicitar());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) automatica?.solicitar(); });
 
+ficha.addEventListener('change', evento => {
+  fichaAlterada = true; atualizarBotaoVersao();
+  errosServidor = errosServidor.filter(e => e.campo && e.campo !== caminhoCampo(evento.target));
+  if (!$('#erros-ficha').hidden) revalidarFicha();
+});
+for (const nome of ['frequenciaCardiaca', 'frequenciaRespiratoria', 'pressaoSistolica', 'pressaoDiastolica']) campo(nome).max = '2147483647';
 atualizarRede(); preencherCores('VERDE'); novaFicha();
+$('#atualizar-app').addEventListener('click', async () => {
+  if (fichaAlterada) return;
+  const esperando = registroServiceWorker?.waiting;
+  if (esperando) { atualizacaoSolicitada = true; esperando.postMessage({ tipo: 'ATIVAR_ATUALIZACAO' }); }
+});
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-    $('#estado-offline').textContent = 'Interface disponível offline neste navegador.';
-  }).catch(() => { $('#estado-offline').textContent = 'A interface offline não pôde ser preparada. Abra online novamente antes da demonstração.'; });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (atualizacaoSolicitada) window.location.reload();
+  });
+  navigator.serviceWorker.ready.then(() => { $('#estado-offline').textContent = 'Interface disponível offline neste navegador.'; });
+  const acompanharRegistro = registro => {
+    if (registroServiceWorker === registro) return;
+    registroServiceWorker = registro;
+    const oferecer = () => { if (registro.waiting) { $('#atualizacao-app').hidden = false; atualizarBotaoVersao(); } };
+    oferecer();
+    registro.addEventListener('updatefound', () => {
+      registro.installing?.addEventListener('statechange', oferecer);
+    });
+    window.addEventListener('online', () => registro.update().catch(() => {}));
+    window.addEventListener('focus', () => { if (navigator.onLine) registro.update().catch(() => {}); });
+  };
+  navigator.serviceWorker.getRegistration('./').then(async existente => {
+    if (existente) acompanharRegistro(existente);
+    if (navigator.onLine) acompanharRegistro(await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }));
+    else if (!existente) $('#estado-offline').textContent = 'Abra o aplicativo com conexão para preparar a interface offline.';
+  }).catch(() => {
+    if (!navigator.serviceWorker.controller) $('#estado-offline').textContent = 'A interface offline não pôde ser preparada. Abra online novamente antes da demonstração.';
+  });
 } else $('#estado-offline').textContent = 'Para reabrir a interface offline, utilize HTTPS ou o acesso local pelo túnel SSH.';
 try {
   const salva = JSON.parse(sessionStorage.getItem('mf-sessao') ?? 'null');

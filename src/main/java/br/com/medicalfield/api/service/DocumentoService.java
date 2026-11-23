@@ -12,9 +12,8 @@ public class DocumentoService {
     private final ExternalServiceClient client;
     private final TokenService tokens;
     private final UsuarioAtual usuarioAtual;
-    private final IdempotenciaService idempotencia;
-    public DocumentoService(AtendimentoService service, ExternalServiceClient client, TokenService tokens, UsuarioAtual atual, IdempotenciaService idempotencia) {
-        this.atendimentoService = service; this.client = client; this.tokens = tokens; this.usuarioAtual = atual; this.idempotencia = idempotencia;
+    public DocumentoService(AtendimentoService service, ExternalServiceClient client, TokenService tokens, UsuarioAtual atual) {
+        this.atendimentoService = service; this.client = client; this.tokens = tokens; this.usuarioAtual = atual;
     }
     public FichaAtendimento montarFicha(UUID id) {
         Atendimento atendimento = atendimentoService.buscar(id);
@@ -23,11 +22,11 @@ public class DocumentoService {
     }
     public byte[] gerarPdf(UUID id) { return client.pdf(montarFicha(id), tokens.issue(usuarioAtual.getProfissional())); }
     public String enviarEmail(UUID id, String destinatario, UUID chave) {
-        return idempotencia.executar(chave, "EMAIL_" + id, destinatario, String.class, () -> {
-            byte[] pdf = gerarPdf(id);
-            client.email(destinatario, id, pdf, tokens.issue(usuarioAtual.getProfissional()), chave);
-            return "Envio solicitado ao serviço de e-mail";
-        });
+        // A Node.js persiste e confirma a chave de envio. Nenhuma transação Java
+        // fica aberta durante a geração remota do documento ou a comunicação SMTP.
+        byte[] pdf = gerarPdf(id);
+        client.email(destinatario, id, pdf, tokens.issue(usuarioAtual.getProfissional()), chave);
+        return "E-mail aceito pelo servidor SMTP com a ficha em anexo";
     }
 }
 

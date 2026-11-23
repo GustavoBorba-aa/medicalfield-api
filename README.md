@@ -1,6 +1,21 @@
-# MedicalField — parte Java
+# MedicalField
 
-API REST e portal administrativo em Java 21 / Spring Boot. O código está organizado em `entity`, `dto`, `repository`, `service` e `controller`. Comece lendo Pessoa, PessoaDTO, PessoaRepository, PessoaService e PessoaController, nessa ordem.
+Projeto com três APIs autônomas: Java para cadastros, autenticação e sincronização; Python para geração de PDF; JavaScript/Node.js para envio de e-mail com anexo. O PostgreSQL central e os três serviços executam na VM da Univates. O aplicativo do socorrista usa IndexedDB no dispositivo para registrar dados offline.
+
+| Parte | Código | Acesso na VM |
+|---|---|---|
+| Java e portal | `src/main/java` e `src/main/resources/templates` | https://177.44.248.45/login |
+| Aplicativo do socorrista | `src/main/resources/static/cliente` | https://177.44.248.45/cliente/index.html |
+| API Python de PDF | `servicos/pdf-api` | https://177.44.248.45/pdf-api/saude (Bearer) |
+| API Node.js de e-mail | `servicos/email-api` | https://177.44.248.45/email-api/saude (Bearer) |
+
+O código Java continua nas camadas `entity`, `dto`, `repository`, `service` e `controller`. Comece lendo Pessoa, PessoaDTO, PessoaRepository, PessoaService e PessoaController, nessa ordem.
+
+No IntelliJ, abra diretamente `C:\Users\gusta\Desktop\medical-api\medicalfield-api`, a pasta que contém este `pom.xml`. A pasta externa `medical-api` apenas agrupa os arquivos; não é uma segunda API. As três APIs são organizadas neste mesmo repositório.
+
+Consulte o [desenho e as tecnologias](docs/ARQUITETURA.md), a [documentação das três APIs](docs/API-SERVICOS.md) e o [roteiro dos 17 passos](docs/ROTEIRO-APRESENTACAO.md).
+
+![Arquitetura do MedicalField](docs/ARQUITETURA.png)
 
 Para acompanhar o código, leia o [guia de estudo e demonstração](docs/GUIA-JAVA.md). A [documentação do banco](docs/BANCO-DE-DADOS.md) descreve as tabelas e relacionamentos.
 
@@ -29,7 +44,7 @@ DB_PASSWORD=<senha do usuário medicalfield_user>
 5. No primeiro início local, a conta `SOCORRISTA-DEMO` é criada. A senha aleatória fica em `.local/acesso-demo.json`, ignorado pelo Git. A senha não é escrita no código nem nos logs. Reiniciar não troca a senha de uma conta existente.
 6. Abra http://localhost:8080/login e entre com essa conta. O painel lista pessoas, prontuários, atendimentos, medicamentos, profissionais e regras de apoio. Clique em “Abrir atendimento” para consultar a ficha.
 
-Por padrão, o servidor escuta apenas neste computador (`127.0.0.1`). A execução na VM será configurada em outra etapa. Fora do perfil local, a aplicação valida o esquema existente, sem criar tabelas ou conta de demonstração automaticamente.
+Por padrão, o servidor escuta em `127.0.0.1`. Na VM, o Caddy disponibiliza HTTPS para as interfaces e as três APIs. Fora do perfil local, a Java valida o esquema existente, sem criar tabelas ou conta de demonstração automaticamente.
 
 ## Registrar um atendimento durante a apresentação
 
@@ -124,13 +139,13 @@ VALUES (gen_random_uuid(), 'Medicamento fictício inserido pelo banco', 'Apresen
 
 Depois consulte `GET /medicamento`, `GET /sync` ou atualize o painel. Isso corresponde à parte do roteiro em que o cadastro de apoio é alterado no servidor.
 
-## PDF e e-mail: contratos preparados
+## PDF e e-mail
 
-Os serviços externos ainda precisam ser implementados. A Java já encaminha as solicitações autenticadas e trata indisponibilidade com 502/503.
+Os serviços Python e Node.js estão implementados em `servicos`, com autenticação própria e logs de cada requisição no PostgreSQL. A Java monta a ficha registrada, solicita o documento à Python e encaminha o anexo ao serviço Node.js. O portal oferece os botões de download e envio.
 
 - Python: `PDF_API_URL`, padrão `http://127.0.0.1:8001`. Recebe `POST /documentos/ficha` com a ficha em JSON e retorna bytes de PDF.
 - Node.js: `EMAIL_API_URL`, padrão `http://127.0.0.1:3001`. Recebe `POST /notificacoes/email`, Bearer Token e `Idempotency-Key`. JSON contém `destinatario`, `assunto` e `arquivo` com `nome`, `contentType` e `base64`.
-- A API Node deverá respeitar a chave de idempotência para reenvios após timeout. A resposta Java indica solicitação aceita, não comprovação de entrega ao destinatário.
+- A API Node persiste a chave de idempotência e o resultado SMTP para impedir reenvios duplicados. A resposta indica aceitação pelo servidor de e-mail, sem comprovar leitura ou entrega na caixa de entrada.
 - A chave pública fica na pasta `.medicalfield/keys` do usuário, ou no diretório configurado em `app.jwt.key-directory`. Somente a pública deve ser compartilhada com as outras APIs.
 
 ## Testes e estudo
@@ -139,9 +154,29 @@ Os serviços externos ainda precisam ser implementados. A Java já encaminha as 
 
 Os seis padrões estão aplicados: Repository nos repositórios JPA; Strategy na política de versões; Observer nos eventos de acesso; Adapter no cliente HTTP externo; Facade na sincronização; Builder na montagem da ficha.
 
-Ainda faltam para o trabalho completo: APIs Python/Node reais, atualização da implantação na VM com o cliente e os serviços, desenho/modelo de dados atualizado e execução dos 17 passos do enunciado com todos os componentes.
+O [roteiro de apresentação](docs/ROTEIRO-APRESENTACAO.md) segue os 17 passos do enunciado. Os resultados das execuções ficam em `docs/validacao`. Os serviços e seus processos são independentes; o JavaScript da interface não é contado como uma quarta API.
+
+Testes dos componentes:
+
+```text
+mvnw.cmd test
+node --test src/test/js/cliente.test.mjs src/test/js/validacao.test.mjs
+cd servicos/pdf-api
+python -m pytest -q
+cd ../email-api
+npm test
+```
+
+Os testes das APIs externas usam dados, autenticação e SMTP de teste. Os scripts opcionais em `testes` validam a implantação real; o envio externo depende de configuração privada e autorização do destinatário.
+
+No Postman, a coleção inclui os três serviços. O envio real fica desativado por padrão: preencha `destinatario` e altere `enviarEmail` para `true` somente quando quiser enviar a mensagem. Repetir a mesma chave de envio não cria outro e-mail.
 
 
 ## Aplicativo do socorrista
 
-O cliente web está em /cliente/index.html, servido pela Java, com formulários, IndexedDB, botão Online/Offline, fila e revisão de conflitos. Consulte o [guia do cliente](docs/CLIENTE-SOCORRISTA.md). O novo cliente precisa do JAR atualizado para aparecer na VM.
+O cliente web está em /cliente/index.html, servido pela Java, com formulários, IndexedDB, botão Online/Offline, fila e revisão de conflitos. Consulte o [guia do cliente](docs/CLIENTE-SOCORRISTA.md). Alterações nos arquivos da interface são distribuídas pelo JAR e pelo mecanismo de atualização do aplicativo.
+
+
+## Reconexao e acesso direto a VM
+
+O cliente retenta o envio quando o servidor volta a ficar acessível e distingue a rede da disponibilidade da API. O acesso HTTPS está instalado e os serviços `medicalfield`, `medicalfield-pdf`, `medicalfield-email` e `medicalfield-https` ficam habilitados para iniciar com a VM. No uso normal, abra os links, sem manter um túnel SSH. Consulte [o acesso à VM](docs/ACESSO-VM.md).

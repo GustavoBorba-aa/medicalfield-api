@@ -1,0 +1,34 @@
+# MedicalField: acesso direto a Java, sem ocupar a porta HTTP existente.
+{
+	admin off
+	auto_https disable_redirects
+	default_sni 177.44.248.45
+}
+
+# A porta 80 existente não é usada. O HTTPS encaminha para a Java na mesma VM.
+https://177.44.248.45 {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+	@inicio path /
+	redir @inicio /cliente/index.html 302
+	handle_path /pdf-api/* {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy 127.0.0.1:8001
+	}
+	handle_path /email-api/* {
+		request_body {
+			max_size 15MB
+		}
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+}

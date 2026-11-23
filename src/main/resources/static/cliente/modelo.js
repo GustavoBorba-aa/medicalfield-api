@@ -1,3 +1,5 @@
+import { erroNumericoAntigo, errosDaPendencia, validarDose } from './validacao.js?v=20261123.1';
+
 // Funções de dados: podem ser estudadas e testadas sem abrir o navegador.
 export const TABELAS = { PESSOA: 'pessoas', PRONTUARIO: 'prontuarios', ATENDIMENTO: 'atendimentos' };
 export const novoId = () => crypto.randomUUID();
@@ -6,6 +8,27 @@ export const copiar = valor => structuredClone(valor);
 
 export function estadoInicial() {
   return { pessoas: [], prontuarios: [], atendimentos: [], medicamentos: [], regras: [], fila: [], logs: [], ultimoSync: null };
+}
+
+// Identifica a ficha sem alterar os dados nem a operação que ainda aguarda envio.
+export function fichaDaPendencia(estado, op) {
+  const atendimento = estado.atendimentos.find(a => op.tipo === 'ATENDIMENTO' ? a.id === op.id
+    : op.tipo === 'PRONTUARIO' ? a.prontuarioId === op.id
+    : estado.prontuarios.some(p => p.id === a.prontuarioId && p.pessoaId === op.id));
+  const prontuario = estado.prontuarios.find(p => p.id === (atendimento?.prontuarioId ?? (op.tipo === 'PRONTUARIO' ? op.id : null)));
+  const pessoa = estado.pessoas.find(p => p.id === (op.tipo === 'PESSOA' ? op.id : prontuario?.pessoaId));
+  return { atendimento, pessoa };
+}
+
+export function mensagemDaPendencia(op) {
+  const erro = op.erro ?? '';
+  // As pendências antigas já foram salvas com a mensagem genérica da validação.
+  if (op.tipo === 'ATENDIMENTO' && erroNumericoAntigo(erro)) {
+    return 'Dose do medicamento: aceita até 12 algarismos na parte inteira e 6 casas decimais. ' +
+      errosDaPendencia(op).map(e => `${e.rotulo}${e.valor !== undefined ? ' (valor: ' + e.valor + ')' : ''}: ${e.mensagem}`).join(' ');
+  }
+  return erro.replace(/medicamentos\[(\d+)\]\.dose:/g,
+    (_, indice) => `Medicamento ${Number(indice) + 1} — Dose:`);
 }
 
 export function normalizar(tipo, registro) {
@@ -23,7 +46,7 @@ export function normalizar(tipo, registro) {
     protocoloTriagem: registro.protocoloTriagem, classificacao: registro.classificacao,
     observacoes: registro.observacoes ?? '', sinaisVitais: registro.sinaisVitais ?? null,
     medicamentos: (registro.medicamentos ?? []).map(m => ({
-      medicamentoId: m.medicamentoId ?? m.medicamento?.id, dose: Number(m.dose),
+      medicamentoId: m.medicamentoId ?? m.medicamento?.id, dose: m.dose,
       unidade: m.unidade, via: m.via, administradoEm: m.administradoEm
     })), versao: registro.versao ?? 0
   };
@@ -41,6 +64,7 @@ export function registrarLog(estado, acao, entidadeId = null, detalhe = '') {
 
 function conteudo(registro) {
   const { id, versao, ...dados } = registro;
+  if (dados.medicamentos) dados.medicamentos = dados.medicamentos.map(m => ({ ...m, dose: validarDose(m.dose).valor ?? String(m.dose) }));
   return JSON.stringify(dados);
 }
 

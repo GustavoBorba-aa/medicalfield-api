@@ -1,0 +1,103 @@
+{
+  "data": "2026-11-22T21:04:27.845Z",
+  "baseUrl": "https://177.44.248.45",
+  "passos": [
+    {
+      "passo": 1,
+      "descricao": "Portal autenticado; sessão obtida por login HTTP real na preparação",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 2,
+      "descricao": "Portal lista cadastros de apoio",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 3,
+      "descricao": "Portal lista prontuários",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 4,
+      "descricao": "Portal lista atendimentos",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 5,
+      "descricao": "Cliente autentica pela GUI com profissional fictício",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 6,
+      "descricao": "Cliente recebe os dados do servidor",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 7,
+      "descricao": "Atendimento online registrado e sincronizado",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 8,
+      "descricao": "Portal apresenta o atendimento online",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 9,
+      "descricao": "Medicamento fictício inserido diretamente no PostgreSQL",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 10,
+      "descricao": "Portal recebe o cadastro inserido via banco",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 11,
+      "descricao": "Cliente recebe o novo medicamento",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 12,
+      "descricao": "Pessoa, prontuário e atendimento salvos offline no dispositivo",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 13,
+      "descricao": "Portal não apresenta os registros ainda offline",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 14,
+      "descricao": "Retorno ao modo online aciona a sincronização automaticamente",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 15,
+      "descricao": "Portal apresenta o prontuário e o atendimento sincronizados",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 16,
+      "descricao": "GUI baixa a ficha PDF real gerada pela API Python",
+      "status": "PASSOU"
+    },
+    {
+      "passo": 17,
+      "descricao": "SMTP aceitou uma mensagem real com PDF para o destinatário autorizado",
+      "status": "PASSOU"
+    }
+  ],
+  "idempotenciaEmail": true,
+  "logsDosTresServicos": true,
+  "email": {
+    "status": "ACEITO_PELO_SMTP",
+    "entregaNaCaixa": "RECEBIMENTO_COM_PDF_CONFIRMADO_PELO_USUARIO",
+    "confirmacao": "Usuário confirmou: chegou com o PDF anexado.",
+    "persistenciaAposReinicioNode": true
+  },
+  "atendimentoId": "bbe9c155-df10-4c82-9971-1757da28e892",
+  "emailChave": "2b8e5483-b81d-4da2-9420-6593ec7388cf",
+  "profissionalTesteId": "4dc98078-6f54-4b0a-abac-cf748dbcba59",
+  "dados": "Exclusivamente fictícios"
+}

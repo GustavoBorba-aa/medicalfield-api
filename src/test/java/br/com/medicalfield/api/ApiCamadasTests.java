@@ -36,6 +36,8 @@ class ApiCamadasTests {
     @Autowired LogOfflineRepository logsOffline;
     @Autowired AuditoriaClinicaRepository auditorias;
     @Autowired OperacaoProcessadaRepository operacoes;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    br.com.medicalfield.api.integration.ExternalServiceClient documentosExternos;
     String token, tokenAdmin;
     @BeforeEach void preparar() {
         logsOffline.deleteAll(); logs.deleteAll(); auditorias.deleteAll(); operacoes.deleteAll();
@@ -167,6 +169,46 @@ class ApiCamadasTests {
     }
     @Autowired RegraSegurancaRepository regras;
 
+    @Test void portalPaginaListasSemPerderContagemOuRepetirPessoas() throws Exception {
+        for (int i = 0; i < 23; i++) {
+            Pessoa pessoa = new Pessoa(); pessoa.setNome("Pessoa fictícia " + i); pessoas.saveAndFlush(pessoa);
+        }
+        var primeira = mvc.perform(get("/portal").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("ADMIN-TESTE").roles("ADMIN")))
+            .andExpect(status().isOk()).andReturn();
+        var segunda = mvc.perform(get("/portal").param("paginaPessoas", "1")
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("ADMIN-TESTE").roles("ADMIN")))
+            .andExpect(status().isOk()).andReturn();
+        var pagina = (org.springframework.data.domain.Page<?>) primeira.getModelAndView().getModel().get("pessoasPagina");
+        var finalPagina = (org.springframework.data.domain.Page<?>) segunda.getModelAndView().getModel().get("pessoasPagina");
+        assertEquals(23, pagina.getTotalElements()); assertEquals(20, pagina.getNumberOfElements());
+        assertEquals(3, finalPagina.getNumberOfElements());
+        var ids = pagina.getContent().stream().map(p -> ((Pessoa) p).getId()).toList();
+        assertTrue(finalPagina.getContent().stream().map(p -> ((Pessoa) p).getId()).noneMatch(ids::contains));
+    }
+
+    @Test void envioRemotoNaoMantemTransacaoJavaEEncaminhaAMesmaChaveNoReenvio() throws Exception {
+        var dados = criarProntuario();
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token)
+            .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isCreated());
+        UUID id = (UUID) dados.get("id"), chave = UUID.randomUUID();
+        org.mockito.Mockito.doAnswer(chamada -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return "%PDF-1.4 teste fictício".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }).when(documentosExternos).pdf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doAnswer(chamada -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            assertEquals(chave, chamada.getArgument(4));
+            return null;
+        }).when(documentosExternos).email(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(id),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(chave));
+        for (int i = 0; i < 2; i++) mvc.perform(post("/atendimento/" + id + "/email")
+            .header("Authorization", "Bearer " + token).header("Idempotency-Key", chave).contentType("application/json")
+            .content(corpo(Map.of("destinatario", "ficticio@example.invalid")))).andExpect(status().isOk());
+        org.mockito.Mockito.verify(documentosExternos, org.mockito.Mockito.times(2)).email(org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.eq(id), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(chave));
+    }
+
     Map<String, Object> criarProntuario() throws Exception {
         UUID pessoa = UUID.randomUUID();
         UUID prontuario = UUID.randomUUID();
@@ -206,6 +248,61 @@ class ApiCamadasTests {
         assertNotNull(log.getDataHora());
         assertNotNull(log.getIpCliente());
         assertTrue(log.getDuracaoMs() >= 0);
+    }
+
+    @Test void doseInvalidaNaSincronizacaoIdentificaCampoEPermiteCorrigirSemDuplicar() throws Exception {
+        UUID medicamento = UUID.randomUUID();
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(Map.of("id", medicamento, "nome", "Medicamento fictício", "apresentacao", "Demonstração", "unidade", "unidade"))))
+            .andExpect(status().isCreated());
+        var atendimento = criarProntuario();
+        for (String dose : List.of("1000000000000", "0.1234567")) {
+            atendimento.put("medicamentos", List.of(Map.of("medicamentoId", medicamento, "dose", new BigDecimal(dose),
+                "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z")));
+            var operacao = Map.of("operacaoId", UUID.randomUUID(), "id", atendimento.get("id"),
+                "tipo", "ATENDIMENTO", "acao", "CRIAR", "dados", atendimento);
+            mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(corpo(Map.of("operacoes", List.of(operacao)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("ERRO"))
+                .andExpect(jsonPath("$[0].codigo").value(400))
+                .andExpect(jsonPath("$[0].erro").value("medicamentos[0].dose: A dose do medicamento aceita até 12 algarismos na parte inteira e 6 casas decimais"));
+        }
+        assertEquals(0, atendimentos.count());
+        atendimento.put("medicamentos", List.of(Map.of("medicamentoId", medicamento, "dose", new BigDecimal("0.123456"),
+            "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z")));
+        var corrigida = Map.of("operacaoId", UUID.randomUUID(), "id", atendimento.get("id"),
+            "tipo", "ATENDIMENTO", "acao", "CRIAR", "dados", atendimento);
+        for (int i = 0; i < 2; i++) mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(Map.of("operacoes", List.of(corrigida)))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("SINCRONIZADO"))
+            .andExpect(jsonPath("$[0].registro.medicamentos[0].dose").value(0.123456));
+        assertEquals(1, atendimentos.count());
+    }
+
+    @Test void doseInvalidaNaRotaDiretaInformaCampoELimite() throws Exception {
+        var atendimento = criarProntuario();
+        atendimento.put("medicamentos", List.of(Map.of("medicamentoId", UUID.randomUUID(), "dose", new BigDecimal("0.1234567"),
+            "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z")));
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token)
+            .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(corpo(atendimento)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.campos[0]").value("medicamentos[0].dose: A dose do medicamento aceita até 12 algarismos na parte inteira e 6 casas decimais"));
+        assertEquals(0, atendimentos.count());
+    }
+
+    @Test void doseTextualDoClientePreservaPrecisaoDecimalCompleta() throws Exception {
+        UUID medicamento = UUID.randomUUID();
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(Map.of("id", medicamento, "nome", "Medicamento fictício", "apresentacao", "Demonstração", "unidade", "unidade"))))
+            .andExpect(status().isCreated());
+        var atendimento = criarProntuario();
+        atendimento.put("medicamentos", List.of(Map.of("medicamentoId", medicamento, "dose", "999999999999.999999",
+            "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z")));
+        var operacao = Map.of("operacaoId", UUID.randomUUID(), "id", atendimento.get("id"), "tipo", "ATENDIMENTO", "acao", "CRIAR", "dados", atendimento);
+        mvc.perform(post("/sync").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(Map.of("operacoes", List.of(operacao)))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("SINCRONIZADO"))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("\"dose\":999999999999.999999")));
     }
 
     @Test void dadosNulosNoLoteNaoImpedemSincronizarProximaOperacao() throws Exception {

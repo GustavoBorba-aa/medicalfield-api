@@ -14,11 +14,19 @@ export class ApiRemota {
     let resposta;
     try {
       resposta = await fetch(rota, { method: metodo, headers, body: dados === undefined ? undefined : JSON.stringify(dados),
-        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000) });
-    } catch { throw new ErroApi('Servidor indisponível. Os dados locais e as pendências foram mantidos.'); }
+        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(12000) });
+    } catch {
+      this.conexao.registrarServidor?.(false);
+      throw new ErroApi('Servidor indisponível. Os dados estão neste dispositivo. O envio será tentado novamente automaticamente.');
+    }
+    this.conexao.registrarServidor?.(resposta.status < 500);
     if (!resposta.ok) {
       let mensagem = `A API respondeu ${resposta.status}.`;
-      try { const erro = await resposta.json(); mensagem = erro.erro ?? erro.mensagem ?? erro.message ?? mensagem; } catch { /* Sem JSON. */ }
+      try {
+        const erro = await resposta.json();
+        mensagem = erro.erro ?? erro.mensagem ?? erro.message ?? mensagem;
+        if (Array.isArray(erro.campos) && erro.campos.length) mensagem += ': ' + erro.campos.join('; ');
+      } catch { /* Sem JSON. */ }
       if (resposta.status === 401) mensagem = 'Seu acesso precisa ser renovado. Entre novamente; as pendências locais serão mantidas.';
       throw new ErroApi(mensagem, resposta.status);
     }
@@ -28,6 +36,7 @@ export class ApiRemota {
     try { return JSON.parse(texto); } catch { return texto; }
   }
   entrar(credencial, senha) { return this.pedir('/auth/login', { metodo: 'POST', publico: true, dados: { credencial, senha } }); }
+  profissional() { return this.pedir('/auth/me'); }
   receber() { return this.pedir('/sync'); }
   enviar(operacao) {
     const { operacaoId, id, tipo, acao, versaoBase, dados } = operacao;

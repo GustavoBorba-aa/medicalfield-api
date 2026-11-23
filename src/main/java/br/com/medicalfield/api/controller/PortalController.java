@@ -15,25 +15,32 @@ import br.com.medicalfield.api.exception.RegraNegocioException;
 /** Consulta os services e envia os dados para as páginas administrativas do Thymeleaf. */
 @Controller
 public class PortalController {
-    private final PessoaService pessoas;
-    private final ProntuarioService prontuarios;
-    private final AtendimentoService atendimentos;
-    private final MedicamentoService medicamentos;
-    private final ProfissionalService profissionais;
+    private final ConsultaPortalService consultas;
     private final DocumentoService documentos;
     private final UsuarioAtual usuarioAtual;
-    public PortalController(PessoaService pessoas, ProntuarioService prontuarios, AtendimentoService atendimentos,
-        MedicamentoService medicamentos, ProfissionalService profissionais, DocumentoService documentos, UsuarioAtual atual) {
-        this.pessoas = pessoas; this.prontuarios = prontuarios; this.atendimentos = atendimentos; this.medicamentos = medicamentos;
-        this.profissionais = profissionais; this.documentos = documentos; this.usuarioAtual = atual;
+    public PortalController(ConsultaPortalService consultas, DocumentoService documentos, UsuarioAtual atual) {
+        this.consultas = consultas; this.documentos = documentos; this.usuarioAtual = atual;
     }
     @GetMapping("/login") public String login() { return "login"; }
-    @GetMapping("/portal") public String inicio(Model model) {
+    @GetMapping("/portal") public String inicio(Model model,
+        @RequestParam(defaultValue = "0") int paginaPessoas,
+        @RequestParam(defaultValue = "0") int paginaProntuarios,
+        @RequestParam(defaultValue = "0") int paginaAtendimentos,
+        @RequestParam(defaultValue = "0") int paginaMedicamentos,
+        @RequestParam(defaultValue = "0") int paginaProfissionais,
+        @RequestParam(defaultValue = "0") int paginaRegras) {
         model.addAttribute("profissional", usuarioAtual.getProfissional());
-        model.addAttribute("pessoas", pessoas.listar()); model.addAttribute("prontuarios", prontuarios.listar());
-        model.addAttribute("atendimentos", atendimentos.listar()); model.addAttribute("medicamentos", medicamentos.listar());
-        model.addAttribute("profissionais", profissionais.listar()); model.addAttribute("regras", medicamentos.listarRegras());
+        lista(model, "pessoas", consultas.pessoas(paginaPessoas));
+        lista(model, "prontuarios", consultas.prontuarios(paginaProntuarios));
+        lista(model, "atendimentos", consultas.atendimentos(paginaAtendimentos));
+        lista(model, "medicamentos", consultas.medicamentos(paginaMedicamentos));
+        lista(model, "profissionais", consultas.profissionais(paginaProfissionais));
+        lista(model, "regras", consultas.regras(paginaRegras));
         return "portal";
+    }
+    private void lista(Model model, String nome, org.springframework.data.domain.Page<?> pagina) {
+        model.addAttribute(nome, pagina.getContent());
+        model.addAttribute(nome + "Pagina", pagina);
     }
     @GetMapping("/portal/atendimento/{id}") public String atendimento(@PathVariable UUID id, Model model) {
         model.addAttribute("ficha", documentos.montarFicha(id)); model.addAttribute("chaveEmail", UUID.randomUUID()); return "atendimento";

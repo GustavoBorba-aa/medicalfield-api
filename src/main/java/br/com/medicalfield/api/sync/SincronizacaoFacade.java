@@ -76,8 +76,9 @@ public class SincronizacaoFacade {
         }
     }
     private void validar(Object dto) {
-        var erros = validator.validate(dto);
-        if (!erros.isEmpty()) throw new RegraNegocioException(400, erros.iterator().next().getMessage());
+        var erros = validator.validate(dto).stream()
+            .map(erro -> erro.getPropertyPath() + ": " + erro.getMessage()).sorted().toList();
+        if (!erros.isEmpty()) throw new RegraNegocioException(400, String.join("; ", erros));
     }
 }
 

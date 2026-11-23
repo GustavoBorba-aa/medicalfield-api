@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import br.com.medicalfield.api.exception.RegraNegocioException;
 import br.com.medicalfield.api.service.JsonService;
 
@@ -35,9 +37,21 @@ public class ExternalServiceClient {
                 .header("Authorization","Bearer "+token).header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.escrever(data),StandardCharsets.UTF_8));
             if(key!=null) builder.header("Idempotency-Key",key.toString());
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes atual)
+                builder.header("X-Forwarded-For", atual.getRequest().getRemoteAddr());
             var response=client.send(builder.build(),HttpResponse.BodyHandlers.ofInputStream());
             try(InputStream body=response.body()) {
-                if(response.statusCode()<200 || response.statusCode()>=300) throw new RegraNegocioException(502,"O serviço externo recusou a solicitação");
+                if(response.statusCode()<200 || response.statusCode()>=300) {
+                    int codigo=response.statusCode();
+                    String mensagem="O serviço externo recusou a solicitação";
+                    byte[] detalhe=body.readNBytes(16384);
+                    try {
+                        var erro=json.ler(new String(detalhe,StandardCharsets.UTF_8)).get("erro");
+                        if(erro!=null && erro.isTextual()) mensagem=erro.asText();
+                    }catch(RuntimeException ignorado) { /* Resposta externa sem JSON válido. */ }
+                    int status=Set.of(400,401,403,409,413,503).contains(codigo)?codigo:codigo==422?400:502;
+                    throw new RegraNegocioException(status,mensagem);
+                }
                 byte[] result=body.readNBytes(maxBytes+1);
                 if(result.length>maxBytes) throw new RegraNegocioException(502,"Resposta do serviço externo excedeu o limite permitido");
                 return result;
