@@ -1,6 +1,6 @@
-const VERSAO = '20261123.1';
+const VERSAO = '20261123.3';
 const CACHE = `medicalfield-cliente-${VERSAO}`;
-const ARQUIVOS = ['index.html', 'styles.css', 'app.js', 'api.js', 'acesso.js', 'banco.js', 'modelo.js', 'validacao.js', 'repositorio.js', 'conexao.js', 'sincronizacao.js', 'reconexao.js', 'manifest.webmanifest', 'icon.svg'];
+const ARQUIVOS = ['index.html', 'cores.css', 'styles.css', 'app.js', 'api.js', 'acesso.js', 'banco.js', 'modelo.js', 'validacao.js', 'repositorio.js', 'conexao.js', 'sincronizacao.js', 'reconexao.js', 'manifest.webmanifest', 'icon.svg'];
 const base = new URL('./', self.location.href);
 const permitidos = new Set(ARQUIVOS.map(nome => new URL(nome + (/\.(js|css)$/.test(nome) ? `?v=${VERSAO}` : ''), base).href));
 const pagina = new URL('index.html', base);

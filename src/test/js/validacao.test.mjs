@@ -81,8 +81,9 @@ async function ambienteWorker() {
 test('atualização guarda arquivos de uma única versão e espera a ação do usuário para ativar', async () => {
   const ambiente = await ambienteWorker();
   let pronta; ambiente.eventos.install({ waitUntil(p) { pronta = p; } }); await pronta;
-  assert.equal(ambiente.ativacoes, 0); assert.ok(ambiente.adicionados.some(url => url.endsWith('validacao.js?v=20261123.1')));
-  assert.ok(ambiente.adicionados.filter(url => /\.(js|css)(\?|$)/.test(url)).every(url => url.endsWith('?v=20261123.1')));
+  assert.equal(ambiente.ativacoes, 0); assert.ok(ambiente.adicionados.some(url => url.endsWith('validacao.js?v=20261123.3')));
+  assert.ok(ambiente.adicionados.some(url => url.endsWith('cores.css?v=20261123.3')));
+  assert.ok(ambiente.adicionados.filter(url => /\.(js|css)(\?|$)/.test(url)).every(url => url.endsWith('?v=20261123.3')));
   ambiente.eventos.message({ data: { tipo: 'ATIVAR_ATUALIZACAO' }, waitUntil(p) { pronta = p; } }); await pronta;
   assert.equal(ambiente.ativacoes, 1);
 });
@@ -90,7 +91,7 @@ test('atualização guarda arquivos de uma única versão e espera a ação do u
 test('página recebe a versão atual online e reabre a interface armazenada quando está offline', async () => {
   const ambiente = await ambienteWorker();
   let resposta;
-  const evento = { request: { method: 'GET', mode: 'navigate', url: 'https://medicalfield.test/cliente/index.html?atualizacao=20261123.1' }, respondWith(p) { resposta = p; } };
+  const evento = { request: { method: 'GET', mode: 'navigate', url: 'https://medicalfield.test/cliente/index.html?atualizacao=20261123.3' }, respondWith(p) { resposta = p; } };
   ambiente.eventos.fetch(evento); assert.equal(await (await resposta).text(), 'pagina-atual');
   ambiente.desconectar(); ambiente.eventos.fetch(evento); assert.equal(await (await resposta).text(), 'pagina-offline');
 });

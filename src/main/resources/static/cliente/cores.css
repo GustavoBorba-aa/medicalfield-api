@@ -1,0 +1,14 @@
+/* As três cores de identidade do portal e do aplicativo MedicalField. */
+:root {
+  --azul: #172b4d;
+  --ambar: #f2b544;
+  --gelo: #f7f5ef;
+
+  --fundo: color-mix(in srgb, var(--gelo) 95%, var(--azul));
+  --superficie-azul: color-mix(in srgb, var(--gelo) 92%, var(--azul));
+  --ambar-suave: color-mix(in srgb, var(--gelo) 82%, var(--ambar));
+  --borda: color-mix(in srgb, var(--gelo) 76%, var(--azul));
+  --borda-campo: color-mix(in srgb, var(--gelo) 54%, var(--azul));
+  --cinza: color-mix(in srgb, var(--azul) 75%, var(--gelo));
+  --texto-invertido-suave: color-mix(in srgb, var(--gelo) 82%, var(--azul));
+}
