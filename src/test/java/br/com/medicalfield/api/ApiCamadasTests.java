@@ -62,6 +62,15 @@ class ApiCamadasTests {
         mvc.perform(get("/sync")).andExpect(status().isUnauthorized());
         mvc.perform(post("/cliente/index.html")).andExpect(status().isUnauthorized());
     }
+    @Test void faviconsPublicosNaoLiberamAsRotasDaApi() throws Exception {
+        var svg=mvc.perform(get("/favicon.svg")).andExpect(status().isOk()).andReturn();
+        assertTrue(svg.getResponse().getContentType().startsWith("image/svg+xml"));
+        assertTrue(svg.getResponse().getContentAsString().contains("<svg"));
+        var ico=mvc.perform(get("/favicon.ico")).andExpect(status().isOk()).andReturn();
+        assertArrayEquals(new byte[]{0,0,1,0},Arrays.copyOf(ico.getResponse().getContentAsByteArray(),4));
+        mvc.perform(post("/favicon.ico")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/atendimento")).andExpect(status().isUnauthorized());
+    }
     @Test void loginNaoDevolveSenhaEPermiteConsultarPerfil() throws Exception {
         var resposta=mvc.perform(post("/auth/login").contentType("application/json")
             .content(corpo(Map.of("credencial","coren-teste","senha","senha-exclusiva-teste"))))

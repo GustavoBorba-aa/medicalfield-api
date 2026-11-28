@@ -1,12 +1,12 @@
-import { BancoLocal } from './banco.js?v=20261123.3';
-import { ApiRemota } from './api.js?v=20261123.3';
-import { Conexao } from './conexao.js?v=20261123.3';
-import { RepositorioAtendimentos } from './repositorio.js?v=20261123.3';
-import { Sincronizacao } from './sincronizacao.js?v=20261123.3';
-import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261123.3';
-import { SincronizacaoAutomatica } from './reconexao.js?v=20261123.3';
-import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261123.3';
-import { AcessoLocal } from './acesso.js?v=20261123.3';
+import { BancoLocal } from './banco.js?v=20261126.2';
+import { ApiRemota } from './api.js?v=20261126.2';
+import { Conexao } from './conexao.js?v=20261126.2';
+import { RepositorioAtendimentos } from './repositorio.js?v=20261126.2';
+import { Sincronizacao } from './sincronizacao.js?v=20261126.2';
+import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261126.2';
+import { SincronizacaoAutomatica } from './reconexao.js?v=20261126.2';
+import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261126.2';
+import { AcessoLocal } from './acesso.js?v=20261126.2';
 
 const $ = seletor => document.querySelector(seletor);
 const ficha = $('#ficha');

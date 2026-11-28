@@ -85,7 +85,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/auth/login").permitAll()
                 // Interface de login e arquivos offline. As APIs clínicas continuam autenticadas.
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/cliente/**").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/cliente/**", "/favicon.ico", "/favicon.svg").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)))
             .addFilterAfter(new ActorFilter(atual), AnonymousAuthenticationFilter.class).build();

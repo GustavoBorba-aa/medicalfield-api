@@ -1,4 +1,4 @@
-import { operacaoPronta, confirmarOperacao, incorporarSnapshot, prepararReenvio, aceitarServidor, copiar } from './modelo.js?v=20261123.3';
+import { operacaoPronta, confirmarOperacao, incorporarSnapshot, prepararReenvio, aceitarServidor, copiar } from './modelo.js?v=20261126.2';
 
 // Facade: a tela chama sincronizar; os repositories cuidam de cada origem dos dados.
 export class Sincronizacao {

@@ -1,4 +1,4 @@
-import { estadoInicial } from './modelo.js?v=20261123.3';
+import { estadoInicial } from './modelo.js?v=20261126.2';
 
 // Repository local: IndexedDB guarda dados, fila e logs na mesma transação.
 export class BancoLocal {
