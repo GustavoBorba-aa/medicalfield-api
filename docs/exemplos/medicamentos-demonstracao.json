@@ -1,0 +1,62 @@
+[
+  {
+    "id": "424e28ff-e838-556e-993d-b2642e0822c9",
+    "nome": "Ácido acetilsalicílico (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "c55255a2-5f6f-569e-8fbc-ff1e412f5e37",
+    "nome": "Adrenalina (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "c7bf4aa8-057c-5a97-83ea-f87eeb87ec7d",
+    "nome": "Amiodarona (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "087180ff-f01d-5c91-bb77-51e3c06407c5",
+    "nome": "Atropina (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "99a2a945-0cdb-569e-a77f-f5fd035e9a45",
+    "nome": "Dipirona (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "7d3196a7-3ed7-5d7b-888e-ed764b21a5b1",
+    "nome": "Furosemida (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "85dce762-6be5-53a9-b9b9-900946694da9",
+    "nome": "Glicose (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "15b15d0a-ea3c-50a1-9941-6a186296db6e",
+    "nome": "Midazolam (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "62b916c5-25e6-5b02-b4b6-cb4f28e654ca",
+    "nome": "Ondansetrona (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  },
+  {
+    "id": "2148e446-ffff-5fd2-b718-442ebe4ed742",
+    "nome": "Salbutamol (demonstração)",
+    "apresentacao": "Cadastro fictício para testes acadêmicos",
+    "unidade": "unidade"
+  }
+]

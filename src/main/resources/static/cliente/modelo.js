@@ -1,4 +1,4 @@
-import { erroNumericoAntigo, errosDaPendencia, validarDose } from './validacao.js?v=20261126.2';
+import { erroNumericoAntigo, errosDaPendencia, validarDose } from './validacao.js?v=20261127.3';
 
 // Funções de dados: podem ser estudadas e testadas sem abrir o navegador.
 export const TABELAS = { PESSOA: 'pessoas', PRONTUARIO: 'prontuarios', ATENDIMENTO: 'atendimentos' };

@@ -14,7 +14,7 @@ Abra o aplicativo como uma página servida pela Java, não como um arquivo HTML.
 
 - **Novo atendimento:** selecionar ou cadastrar pessoa, preencher prontuário, sinais vitais, Glasgow, protocolo/classificação, observações e medicamentos administrados.
 - **Atendimentos:** consultar fichas locais, ver o estado de envio e abrir uma ficha para revisão.
-- **Medicamentos e regras:** consultar os cadastros recebidos do servidor, inclusive offline.
+- **Medicamentos e regras:** consultar os cadastros recebidos do servidor, inclusive offline. Na ficha, use **Adicionar medicamento**, use o campo único **Medicamento**: clique para abrir a lista ou digite parte do nome e selecione um resultado. A busca também funciona offline e ignora diferenças de maiúsculas e acentos. Informe dose, via e data/hora; a unidade vem do cadastro. O catálogo é atualizado ao abrir a sessão online ou pelo botão **Atualizar cadastros**. O campo Via oferece opções e **Outra via**; os valores antigos são preservados. Sem medicamentos ativos, a interface explica como preparar o cadastro.
 - **Sincronização:** visualizar a fila, erros e conflitos; comparar os dados locais com a versão do servidor e escolher como continuar.
 
 ## Roteiro de teste do cliente
@@ -102,3 +102,5 @@ O arquivo de ambiente, banco central e chaves existentes continuam sendo usados.
 As APIs reais de PDF e e-mail estão em `servicos/pdf-api` e `servicos/email-api`, executando na VM com autenticação e logs próprios. O portal oferece download da ficha e envio do PDF anexado. Consulte `API-SERVICOS.md`, `ARQUITETURA.md` e `ROTEIRO-APRESENTACAO.md` para os contratos, o desenho e os 17 passos do enunciado.
 
 As revisões destacam o campo inválido, mostram o medicamento e o valor salvo e oferecem um atalho até o campo. O valor da dose é preservado como decimal, sem arredondamento automático. Uma atualização do aplicativo aguarda o salvamento da ficha em preenchimento e preserva o banco local.
+
+Os dez cadastros de `docs/exemplos/medicamentos-demonstracao.json` são dados fictícios para estudo; não contêm prescrições ou doses sugeridas. O cadastro administrativo continua disponível pela API autenticada `POST /medicamento` e pelo banco, conforme o roteiro.

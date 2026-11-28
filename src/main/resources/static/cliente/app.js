@@ -1,21 +1,28 @@
-import { BancoLocal } from './banco.js?v=20261126.2';
-import { ApiRemota } from './api.js?v=20261126.2';
-import { Conexao } from './conexao.js?v=20261126.2';
-import { RepositorioAtendimentos } from './repositorio.js?v=20261126.2';
-import { Sincronizacao } from './sincronizacao.js?v=20261126.2';
-import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261126.2';
-import { SincronizacaoAutomatica } from './reconexao.js?v=20261126.2';
-import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261126.2';
-import { AcessoLocal } from './acesso.js?v=20261126.2';
+import { BancoLocal } from './banco.js?v=20261127.3';
+import { ApiRemota } from './api.js?v=20261127.3';
+import { Conexao } from './conexao.js?v=20261127.3';
+import { RepositorioAtendimentos } from './repositorio.js?v=20261127.3';
+import { Sincronizacao } from './sincronizacao.js?v=20261127.3';
+import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261127.3';
+import { SincronizacaoAutomatica } from './reconexao.js?v=20261127.3';
+import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261127.3';
+import { AcessoLocal } from './acesso.js?v=20261127.3';
+import { SeletorMedicamento } from './seletor-medicamento.js?v=20261127.3';
 
 const $ = seletor => document.querySelector(seletor);
 const ficha = $('#ficha');
 const conexao = new Conexao();
 const acessoLocal = new AcessoLocal();
+const seletoresMedicamentos = new WeakMap();
 const vitais = ['frequenciaCardiaca', 'frequenciaRespiratoria', 'pressaoSistolica', 'pressaoDiastolica', 'saturacao', 'temperatura', 'glicemia'];
 let sessao, banco, repositorio, sincronizacao, automatica, estado = estadoInicial();
 let pessoaId = null, prontuarioId = null, atendimentoId = null, versoes = {};
 let fichaAlterada = false, errosServidor = [], registroServiceWorker, atualizacaoSolicitada = false;
+const VIAS = [
+  ['ORAL', 'Oral'], ['SUBLINGUAL', 'Sublingual'], ['INTRAVENOSA', 'Intravenosa'],
+  ['INTRAMUSCULAR', 'Intramuscular'], ['SUBCUTANEA', 'Subcutânea'], ['INALATORIA', 'Inalatória'],
+  ['INTRANASAL', 'Intranasal'], ['TOPICA', 'Tópica'], ['RETAL', 'Retal'], ['INTRAOSSEA', 'Intraóssea']
+];
 
 function elemento(tag, texto, classe) {
   const el = document.createElement(tag);
@@ -51,14 +58,16 @@ function caminhoCampo(input) {
   return vitais.includes(input.name) ? `sinaisVitais.${input.name}` : input.name;
 }
 function inputDoCampo(caminho) {
-  return [...ficha.querySelectorAll('input,select,textarea')].find(input => caminhoCampo(input) === caminho);
+  const inputs = [...ficha.querySelectorAll('input,select,textarea')].filter(input => input.type !== 'hidden' && caminhoCampo(input) === caminho);
+  return inputs.find(input => input.hasAttribute('data-via-personalizada') && !input.disabled) ?? inputs[0];
 }
 function irAoCampo(caminho) {
   const input = inputDoCampo(caminho);
   if (input) { input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true }); }
 }
 function rotuloCampo(input) {
-  const texto = input.closest('label')?.firstChild?.textContent.trim() || input.name || 'Campo';
+  const label = input.closest('label') ?? input.labels?.[0];
+  const texto = label?.firstChild?.textContent.trim() || input.name || 'Campo';
   const med = /^medicamentos\[(\d+)\]/.exec(caminhoCampo(input));
   return med ? `Medicamento ${Number(med[1]) + 1} — ${texto}` : texto;
 }
@@ -67,7 +76,7 @@ function errosDoFormulario() {
   for (const input of ficha.querySelectorAll('input,select,textarea')) {
     if (input.disabled || input.dataset.campo === 'dose' || !input.willValidate || input.validity.valid) continue;
     const v = input.validity;
-    const texto = v.valueMissing ? 'Preencha este campo.' : v.rangeUnderflow ? `O mínimo permitido é ${input.min}.`
+    const texto = v.valueMissing ? 'Preencha este campo.' : v.customError ? input.validationMessage : v.rangeUnderflow ? `O mínimo permitido é ${input.min}.`
       : v.rangeOverflow ? `O máximo permitido é ${input.max}.` : v.stepMismatch ? (input.step === '1' ? 'Informe um número inteiro.' : 'Use até 2 casas decimais.')
       : v.tooLong ? `Use até ${input.maxLength} caracteres.` : 'Confira o valor informado.';
     erros.push({ campo: caminhoCampo(input), rotulo: rotuloCampo(input), mensagem: texto });
@@ -91,7 +100,7 @@ function mostrarErrosFicha(erros, focar = false) {
     if (input) {
       input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', `erro-campo-${indice}`);
       const ajuda = elemento('small', erro.mensagem, 'erro-campo'); ajuda.id = `erro-campo-${indice}`;
-      input.closest('label').append(ajuda);
+      (input.closest('label') ?? input.labels?.[0] ?? input.parentElement).append(ajuda);
     }
   }
   $('#erros-ficha').hidden = !erros.length;
@@ -174,6 +183,10 @@ function novaFicha() {
 $('#nova-ficha').addEventListener('click', novaFicha);
 $('#novo-na-lista').addEventListener('click', () => { novaFicha(); abrirAba('cadastro'); });
 
+function atualizarEscolhaMedicamento(linha) {
+  seletoresMedicamentos.get(linha)?.atualizar();
+}
+
 function medicamentoLinha(item = {}) {
   const linha = elemento('div', undefined, 'med-linha');
   const indice = $('#medicamentos-atendimento').children.length;
@@ -181,22 +194,43 @@ function medicamentoLinha(item = {}) {
   linha.append(elemento('h3', `Medicamento ${indice + 1}${medicamentoAtual ? ' · ' + medicamentoAtual.nome : ''}`, 'med-titulo'));
   for (const [nome, titulo, tipo] of [
     ['medicamentoId', 'Medicamento', 'select'], ['dose', 'Dose', 'text'],
-    ['unidade', 'Unidade', 'text'], ['via', 'Via', 'text'], ['administradoEm', 'Data e hora', 'datetime-local']
+    ['unidade', 'Unidade', 'text'], ['via', 'Via', 'select'], ['administradoEm', 'Data e hora', 'datetime-local']
   ]) {
+    if (nome === 'medicamentoId') {
+      const seletor = new SeletorMedicamento(() => estado.medicamentos, item.medicamentoId);
+      seletor.input.dataset.caminho = seletor.campoId.dataset.caminho = `medicamentos[${indice}].medicamentoId`;
+      seletoresMedicamentos.set(linha, seletor); linha.append(seletor.elemento);
+      continue;
+    }
     const label = elemento('label', titulo);
     const input = elemento(tipo === 'select' ? 'select' : 'input');
     input.dataset.campo = nome; input.required = true;
     input.dataset.caminho = `medicamentos[${indice}].${nome}`;
     if (tipo !== 'select') input.type = tipo;
     if (nome === 'dose') { input.inputMode = 'decimal'; input.maxLength = 64; input.placeholder = 'Informe a dose'; input.autocomplete = 'off'; }
-    if (nome === 'unidade' || nome === 'via') input.maxLength = nome === 'unidade' ? 30 : 50;
-    if (tipo === 'select') preencherSelect(input, estado.medicamentos.filter(m => m.ativo || m.id === item.medicamentoId).map(m => [m.id, m.nome]), 'Selecione');
+    if (nome === 'unidade') input.maxLength = 30;
+    if (nome === 'via') {
+      const opcoes = [...VIAS];
+      if (item.via && !opcoes.some(([valor]) => valor === item.via)) opcoes.push([item.via, item.via + ' (registrada anteriormente)']);
+      preencherSelect(input, [...opcoes, ['__OUTRA__', 'Outra via…']], 'Selecione a via');
+    }
     input.value = nome === 'administradoEm' ? dataCampo(item[nome]) : item[nome] ?? '';
     label.append(input);
     if (nome === 'dose') label.append(elemento('small', 'Até 12 algarismos inteiros e 6 casas decimais.', 'ajuda'));
-    linha.append(label);
+    if (nome === 'via') {
+      const grupo = elemento('div', undefined, 'campo-via');
+      const outraLabel = elemento('label', 'Informe a outra via'); outraLabel.hidden = true;
+      const outra = elemento('input'); outra.type = 'text'; outra.maxLength = 50; outra.disabled = true;
+      outra.dataset.viaPersonalizada = ''; outra.dataset.caminho = `medicamentos[${indice}].via`;
+      outraLabel.append(outra); grupo.append(label, outraLabel); linha.append(grupo);
+      input.addEventListener('change', () => {
+        const personalizada = input.value === '__OUTRA__';
+        outraLabel.hidden = !personalizada; outra.disabled = !personalizada; outra.required = personalizada;
+        if (personalizada) outra.focus();
+      });
+    } else linha.append(label);
   }
-  linha.querySelector('select').addEventListener('change', e => {
+  linha.querySelector('[data-campo="medicamentoId"]').addEventListener('change', e => {
     const medicamento = estado.medicamentos.find(m => m.id === e.target.value);
     linha.querySelector('[data-campo="unidade"]').value = medicamento?.unidade ?? '';
     const n = [...$('#medicamentos-atendimento').children].indexOf(linha) + 1;
@@ -206,12 +240,13 @@ function medicamentoLinha(item = {}) {
     linha.remove(); fichaAlterada = true; atualizarBotaoVersao();
     [...$('#medicamentos-atendimento').children].forEach((med, n) => {
       med.querySelector('.med-titulo').textContent = `Medicamento ${n + 1}`;
-      med.querySelectorAll('[data-campo]').forEach(input => { input.dataset.caminho = `medicamentos[${n}].${input.dataset.campo}`; });
+      med.querySelectorAll('[data-campo], [data-via-personalizada], [data-campo-visual]').forEach(input => { input.dataset.caminho = `medicamentos[${n}].${input.dataset.campo ?? input.dataset.campoVisual ?? 'via'}`; });
     });
     errosServidor = errosServidor.filter(e => !e.campo?.startsWith('medicamentos['));
     revalidarFicha();
   }));
   $('#medicamentos-atendimento').append(linha);
+  atualizarEscolhaMedicamento(linha);
 }
 $('#adicionar-medicamento').addEventListener('click', () => { medicamentoLinha(); fichaAlterada = true; atualizarBotaoVersao(); });
 
@@ -252,7 +287,7 @@ ficha.addEventListener('submit', async evento => {
     const sinais = Object.fromEntries(vitais.map(n => [n, campo(n).value === '' ? null : Number(campo(n).value)]));
     const medicamentos = [...$('#medicamentos-atendimento').children].map(linha => {
       const valores = Object.fromEntries([...linha.querySelectorAll('[data-campo]')].map(el => [el.dataset.campo, el.value]));
-      return { ...valores, dose: validarDose(valores.dose).valor, administradoEm: new Date(valores.administradoEm).toISOString() };
+      return { ...valores, via: valores.via === '__OUTRA__' ? linha.querySelector('[data-via-personalizada]').value.trim() : valores.via, dose: validarDose(valores.dose).valor, administradoEm: new Date(valores.administradoEm).toISOString() };
     });
     const atendimento = { id: atendimentoId ?? novoId(), versao: versoes.atendimento, prontuarioId: prontuario.id,
       ocorridoEm: new Date(campo('ocorridoEm').value).toISOString(),
@@ -295,6 +330,11 @@ function renderCadastros() {
     corpo.append(linha);
   }
   $('#sem-medicamentos').hidden = estado.medicamentos.length > 0;
+  const ativos = estado.medicamentos.filter(m => m.ativo);
+  $('#adicionar-medicamento').disabled = !ativos.length;
+  $('#orientacao-medicamentos').hidden = Boolean(ativos.length);
+  $('#orientacao-medicamentos').textContent = 'Nenhum medicamento ativo recebido. Abra Medicamentos e regras e use Atualizar cadastros enquanto estiver online.';
+  for (const linha of $('#medicamentos-atendimento').querySelectorAll('.med-linha')) atualizarEscolhaMedicamento(linha);
   const regras = $('#lista-regras'); regras.replaceChildren();
   for (const regra of estado.regras.filter(r => r.ativo)) {
     const artigo = elemento('article', undefined, 'regra'); artigo.append(elemento('h3', regra.codigo), elemento('p', regra.descricao)); regras.append(artigo);
@@ -435,12 +475,16 @@ async function iniciarSessao(novaSessao, restaurar = false) {
   await atualizar();
   if (!restaurar && anterior !== sessao.profissional.id) novaFicha();
   if (restaurar) novaFicha();
+  let primeiraAtualizacao = true;
   automatica = new SincronizacaoAutomatica(conexao, async () => {
     if (sessao !== sessaoAtual) return null;
     const local = await bancoAtual.ler();
     if (sessao !== sessaoAtual) return null;
-    if (local.fila.length || local.logs.length || !conexao.servidorDisponivel || !local.ultimoSync ||
-        Date.now() - Date.parse(local.ultimoSync) > 300000) return sincronizar(true);
+    if (primeiraAtualizacao || local.fila.length || local.logs.length || !conexao.servidorDisponivel || !local.ultimoSync ||
+        Date.now() - Date.parse(local.ultimoSync) > 300000) {
+      primeiraAtualizacao = false;
+      return sincronizar(true);
+    }
     try { await apiAtual.profissional(); if (sessao === sessaoAtual) atualizarRede(); return null; }
     catch (erro) {
       if (sessao === sessaoAtual) {
