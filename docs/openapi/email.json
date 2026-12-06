@@ -1,0 +1,469 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MedicalField — API Node.js",
+    "version": "1.0.0",
+    "description": "Envia a ficha PDF por SMTP. Use o JWT emitido por POST /auth/login da API Java. A Java gera o PDF pela Python e encaminha o arquivo a esta API. O envio é REAL. Utilize destinatário autorizado. ENVIADO significa aceitação pelo SMTP; não confirma leitura ou entrega na caixa de entrada."
+  },
+  "servers": [
+    {
+      "url": "https://177.44.248.45/email-api",
+      "description": "VM da Univates"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Serviço"
+    },
+    {
+      "name": "E-mail"
+    },
+    {
+      "name": "Auditoria"
+    }
+  ],
+  "paths": {
+    "/saude": {
+      "get": {
+        "operationId": "saudeEmail",
+        "tags": [
+          "Serviço"
+        ],
+        "summary": "Consultar saúde da API de e-mail",
+        "responses": {
+          "200": {
+            "description": "Serviço disponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "servico": {
+                      "type": "string",
+                      "example": "email-api"
+                    },
+                    "linguagem": {
+                      "type": "string",
+                      "example": "JavaScript / Node.js"
+                    },
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "smtpConfigurado": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Autenticação central ou SMTP indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "operationId": "auditoriaEmail",
+        "tags": [
+          "Auditoria"
+        ],
+        "summary": "Consultar acessos [ADMIN]",
+        "description": "Até 100 acessos recentes. Somente administrador.",
+        "responses": {
+          "200": {
+            "description": "Logs de acesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogAcesso"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Somente administrador.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Autenticação central ou SMTP indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notificacoes/email": {
+      "post": {
+        "operationId": "enviarEmail",
+        "tags": [
+          "E-mail"
+        ],
+        "summary": "Enviar PDF por e-mail",
+        "description": "Chave UUID única por envio. Repetir a mesma chave e conteúdo não duplica mensagem confirmada. Em estado INCERTO, confira a auditoria e o destinatário antes de criar outro envio. Limite JSON: 15 MB; PDF decodificado: 10 MB.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID da operação. Reutilize apenas para repetir o mesmo pedido."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoEmail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mensagem aceita pelo servidor SMTP, ou resultado já confirmado da mesma chave.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoEmail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON, campos ou cabeçalhos inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Chave com outro conteúdo, envio em processamento ou resultado incerto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo ou anexo excedeu o limite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SMTP recusou o envio ou a confirmação ficou incerta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Autenticação central ou SMTP indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notificacoes/email/{chave}": {
+      "get": {
+        "operationId": "consultarEmail",
+        "tags": [
+          "E-mail"
+        ],
+        "summary": "Consultar meu envio por chave",
+        "description": "Consulta somente os envios do profissional autenticado.",
+        "parameters": [
+          {
+            "name": "chave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado persistido do envio.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chave": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROCESSANDO",
+                        "ENVIADO",
+                        "FALHA",
+                        "INCERTO"
+                      ]
+                    },
+                    "messageId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "atualizadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON, campos ou cabeçalhos inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Envio não encontrado para o profissional.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Autenticação central ou SMTP indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "erro": {
+            "type": "string"
+          }
+        }
+      },
+      "PedidoEmail": {
+        "type": "object",
+        "required": [
+          "destinatario",
+          "arquivo"
+        ],
+        "properties": {
+          "destinatario": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "destinatario@example.invalid"
+          },
+          "assunto": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "default": "Ficha de atendimento MedicalField"
+          },
+          "arquivo": {
+            "type": "object",
+            "required": [
+              "nome",
+              "contentType",
+              "base64"
+            ],
+            "properties": {
+              "nome": {
+                "type": "string",
+                "maxLength": 180,
+                "pattern": "^[a-zA-Z0-9_.-]+\\.pdf$",
+                "example": "atendimento.pdf"
+              },
+              "contentType": {
+                "type": "string",
+                "enum": [
+                  "application/pdf"
+                ]
+              },
+              "base64": {
+                "type": "string",
+                "contentEncoding": "base64",
+                "maxLength": 14680064,
+                "description": "Conteúdo completo de um PDF válido, em Base64 canônico. A Java monta este campo automaticamente no fluxo integrado."
+              }
+            }
+          }
+        }
+      },
+      "ResultadoEmail": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ENVIADO"
+            ]
+          },
+          "messageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repetido": {
+            "type": "boolean"
+          },
+          "mensagem": {
+            "type": "string"
+          }
+        }
+      },
+      "LogAcesso": {
+        "type": "object",
+        "properties": {
+          "data_hora": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ip_cliente": {
+            "type": "string"
+          },
+          "profissional_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "metodo": {
+            "type": "string"
+          },
+          "rota": {
+            "type": "string"
+          },
+          "status_code": {
+            "type": "integer"
+          },
+          "duracao_ms": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

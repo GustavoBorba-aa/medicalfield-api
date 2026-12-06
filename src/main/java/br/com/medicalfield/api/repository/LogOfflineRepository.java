@@ -6,5 +6,6 @@ import br.com.medicalfield.api.entity.LogOffline;
 
 public interface LogOfflineRepository extends JpaRepository<LogOffline, UUID> {
     boolean existsByProfissionalIdAndEventoId(UUID profissionalId, UUID eventoId);
+    List<LogOffline> findTop200ByOrderByOcorridoEmDesc();
 }
 

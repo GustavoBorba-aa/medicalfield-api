@@ -1,13 +1,15 @@
-import { BancoLocal } from './banco.js?v=20261127.3';
-import { ApiRemota } from './api.js?v=20261127.3';
-import { Conexao } from './conexao.js?v=20261127.3';
-import { RepositorioAtendimentos } from './repositorio.js?v=20261127.3';
-import { Sincronizacao } from './sincronizacao.js?v=20261127.3';
-import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261127.3';
-import { SincronizacaoAutomatica } from './reconexao.js?v=20261127.3';
-import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261127.3';
-import { AcessoLocal } from './acesso.js?v=20261127.3';
-import { SeletorMedicamento } from './seletor-medicamento.js?v=20261127.3';
+import { BancoLocal } from './banco.js?v=20261130.3';
+import { ApiRemota } from './api.js?v=20261130.3';
+import { Conexao } from './conexao.js?v=20261130.3';
+import { RepositorioAtendimentos } from './repositorio.js?v=20261130.3';
+import { Sincronizacao } from './sincronizacao.js?v=20261130.3';
+import { novoId, estadoInicial, fichaDaPendencia } from './modelo.js?v=20261130.3';
+import { SincronizacaoAutomatica } from './reconexao.js?v=20261130.3';
+import { validarDose, errosDasDoses, errosDaPendencia } from './validacao.js?v=20261130.3';
+import { AcessoLocal } from './acesso.js?v=20261130.3';
+import { SeletorMedicamento } from './seletor-medicamento.js?v=20261130.3';
+import { CatalogoMedicamentos } from './catalogo-medicamentos.js?v=20261130.3';
+import { PainelAuditoria } from './auditoria.js?v=20261130.3';
 
 const $ = seletor => document.querySelector(seletor);
 const ficha = $('#ficha');
@@ -18,6 +20,9 @@ const vitais = ['frequenciaCardiaca', 'frequenciaRespiratoria', 'pressaoSistolic
 let sessao, banco, repositorio, sincronizacao, automatica, estado = estadoInicial();
 let pessoaId = null, prontuarioId = null, atendimentoId = null, versoes = {};
 let fichaAlterada = false, errosServidor = [], registroServiceWorker, atualizacaoSolicitada = false;
+let cadastroMedicamentoEmCurso = false, idNovoMedicamento = null, selecionarNovoMedicamento = false;
+let modoMedicamento = 'cadastro', medicamentoParaInativar = null;
+let painelAuditoria;
 const VIAS = [
   ['ORAL', 'Oral'], ['SUBLINGUAL', 'Sublingual'], ['INTRAVENOSA', 'Intravenosa'],
   ['INTRAMUSCULAR', 'Intramuscular'], ['SUBCUTANEA', 'Subcutânea'], ['INALATORIA', 'Inalatória'],
@@ -48,9 +53,11 @@ function botao(texto, acao, classe = 'secundario') {
 }
 function campo(nome) { return ficha.elements.namedItem(nome); }
 function abrirAba(nome) {
+  if (nome === 'auditoria' && !sessao?.profissional.administrador) return;
   document.querySelectorAll('[data-painel]').forEach(p => { p.hidden = p.dataset.painel !== nome; });
   document.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.aba === nome));
   $('.abas').scrollIntoView({ block: 'start' });
+  if (nome === 'auditoria') painelAuditoria?.abrir();
 }
 
 function caminhoCampo(input) {
@@ -115,8 +122,8 @@ function revalidarFicha(focar = false) {
   return erros;
 }
 function atualizarBotaoVersao() {
-  $('#atualizar-app').disabled = fichaAlterada;
-  $('#texto-atualizacao').textContent = fichaAlterada ? 'Há uma atualização disponível. Salve a ficha antes de atualizar o aplicativo.' : 'Há uma atualização do aplicativo disponível. Seus registros locais serão mantidos.';
+  $('#atualizar-app').disabled = fichaAlterada || cadastroMedicamentoEmCurso;
+  $('#texto-atualizacao').textContent = cadastroMedicamentoEmCurso ? 'Conclua o cadastro do medicamento antes de atualizar o aplicativo.' : fichaAlterada ? 'Há uma atualização disponível. Salve a ficha antes de atualizar o aplicativo.' : 'Há uma atualização do aplicativo disponível. Seus registros locais serão mantidos.';
 }
 ficha.addEventListener('input', evento => {
   fichaAlterada = true; atualizarBotaoVersao();
@@ -126,12 +133,19 @@ ficha.addEventListener('input', evento => {
 document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 
 function atualizarRede() {
+  painelAuditoria?.atualizarRede();
   $('#modo-offline').checked = conexao.simularOffline;
   $('#status-rede').textContent = conexao.descricao;
   $('#status-rede').className = `selo ${conexao.online && conexao.servidorDisponivel ? '' : 'offline'}`;
   $('#sincronizar').disabled = !conexao.online || Boolean(sincronizacao?.execucao);
   $('#atualizar-cadastros').disabled = !conexao.online || Boolean(sincronizacao?.execucao);
-  $('#sair').disabled = Boolean(sincronizacao?.execucao);
+  $('#sair').disabled = Boolean(sincronizacao?.execucao) || cadastroMedicamentoEmCurso;
+  $('#renovar').disabled = cadastroMedicamentoEmCurso;
+  $('#form-medicamento').querySelector('[type="submit"]').disabled = !conexao.online || cadastroMedicamentoEmCurso;
+  $('#cancelar-medicamento').disabled = cadastroMedicamentoEmCurso;
+  $('#confirmar-inativacao-medicamento').disabled = !conexao.online || cadastroMedicamentoEmCurso;
+  $('#cancelar-inativacao-medicamento').disabled = cadastroMedicamentoEmCurso;
+  $('#lista-medicamentos').querySelectorAll('button').forEach(b => { b.disabled = !conexao.online || cadastroMedicamentoEmCurso; });
   $('#orientacao-salvar').textContent = conexao.online
     ? 'O registro será salvo neste dispositivo e enviado ao servidor.'
     : 'Modo offline: o registro ficará neste dispositivo, pendente de envio.';
@@ -185,6 +199,9 @@ $('#novo-na-lista').addEventListener('click', () => { novaFicha(); abrirAba('cad
 
 function atualizarEscolhaMedicamento(linha) {
   seletoresMedicamentos.get(linha)?.atualizar();
+  const med = estado.medicamentos.find(m => m.id === linha.querySelector('[data-campo="medicamentoId"]').value);
+  const numero = [...$('#medicamentos-atendimento').children].indexOf(linha) + 1;
+  linha.querySelector('.med-titulo').textContent = `Medicamento ${numero}${med ? ' · ' + med.nome : ''}`;
 }
 
 function medicamentoLinha(item = {}) {
@@ -249,6 +266,94 @@ function medicamentoLinha(item = {}) {
   atualizarEscolhaMedicamento(linha);
 }
 $('#adicionar-medicamento').addEventListener('click', () => { medicamentoLinha(); fichaAlterada = true; atualizarBotaoVersao(); });
+
+const dialogoMedicamento = $('#cadastro-medicamento');
+const formularioMedicamento = $('#form-medicamento');
+function abrirCadastroMedicamento(medicamento = null, selecionar = false) {
+  if (!sessao?.profissional.administrador) return;
+  selecionarNovoMedicamento = selecionar;
+  if (medicamento || modoMedicamento !== 'cadastro') idNovoMedicamento = null;
+  modoMedicamento = medicamento ? 'editar' : 'cadastro';
+  if (!idNovoMedicamento) { formularioMedicamento.reset(); idNovoMedicamento = novoId(); }
+  if (medicamento) {
+    idNovoMedicamento = medicamento.id;
+    for (const nome of ['nome', 'apresentacao', 'unidade']) formularioMedicamento.elements[nome].value = medicamento[nome];
+    formularioMedicamento.elements.ativo.checked = medicamento.ativo;
+  }
+  formularioMedicamento.querySelectorAll('input').forEach(input => input.setCustomValidity(''));
+  $('#titulo-cadastro-medicamento').textContent = medicamento ? 'Editar medicamento' : 'Cadastrar novo medicamento';
+  $('#ajuda-cadastro-medicamento').textContent = medicamento
+    ? 'Corrija o nome, a apresentação ou a unidade. A opção Ativo no catálogo permite usar o item nas novas seleções. É necessário acesso administrativo e conexão.'
+    : 'O medicamento será salvo no catálogo do servidor e ficará disponível para seleção nas fichas. É necessário acesso administrativo e conexão.';
+  $('#situacao-medicamento').hidden = !medicamento;
+  formularioMedicamento.querySelector('[type="submit"]').textContent = medicamento ? 'Salvar alterações' : 'Salvar medicamento';
+  $('#erro-cadastro-medicamento').hidden = conexao.online;
+  $('#erro-cadastro-medicamento').textContent = 'Conecte-se à internet para alterar o catálogo. Você pode continuar usando os itens já recebidos offline.';
+  atualizarRede(); dialogoMedicamento.showModal();
+}
+document.querySelectorAll('[data-cadastro-medicamento]').forEach(b => b.addEventListener('click', () =>
+  abrirCadastroMedicamento(null, Boolean(b.closest('[data-painel="cadastro"]')))));
+$('#cancelar-medicamento').addEventListener('click', () => dialogoMedicamento.close());
+dialogoMedicamento.addEventListener('cancel', evento => { if (cadastroMedicamentoEmCurso) evento.preventDefault(); });
+formularioMedicamento.addEventListener('input', evento => evento.target.setCustomValidity(''));
+formularioMedicamento.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (cadastroMedicamentoEmCurso) return;
+  for (const input of formularioMedicamento.querySelectorAll('input:not([type="checkbox"])')) {
+    input.value = input.value.trim();
+    input.setCustomValidity(input.value ? '' : 'Preencha este campo.');
+  }
+  if (!formularioMedicamento.reportValidity()) return;
+  const enviar = formularioMedicamento.querySelector('[type="submit"]');
+  const editando = modoMedicamento === 'editar';
+  cadastroMedicamentoEmCurso = true; atualizarRede(); atualizarBotaoVersao();
+  enviar.textContent = 'Salvando…'; $('#erro-cadastro-medicamento').hidden = true;
+  try {
+    const dados = Object.fromEntries(new FormData(formularioMedicamento)); dados.id = idNovoMedicamento;
+    dados.ativo = formularioMedicamento.elements.ativo.checked;
+    const catalogo = new CatalogoMedicamentos(banco, new ApiRemota(conexao, () => sessao), conexao, sessao.profissional);
+    const medicamento = await (editando ? catalogo.editar(dados) : catalogo.cadastrar(dados));
+    await atualizar();
+    dialogoMedicamento.close(); idNovoMedicamento = null; formularioMedicamento.reset();
+    if (selecionarNovoMedicamento) {
+      let linha = [...$('#medicamentos-atendimento').children].find(el => !el.querySelector('[data-campo="medicamentoId"]').value);
+      if (!linha) { medicamentoLinha(); linha = $('#medicamentos-atendimento').lastElementChild; }
+      seletoresMedicamentos.get(linha).escolher(medicamento);
+      fichaAlterada = true;
+    }
+    mensagem(editando ? `${medicamento.nome} atualizado.${medicamento.ativo ? ' Disponível para novas seleções.' : ' Inativo para novas seleções.'}`
+      : `${medicamento.nome} cadastrado.${selecionarNovoMedicamento ? ' Informe os dados da administração na ficha.' : ' Já está disponível para seleção nos atendimentos.'}`);
+  } catch (erro) {
+    $('#erro-cadastro-medicamento').textContent = erro.message; $('#erro-cadastro-medicamento').hidden = false;
+    if (erro.status === 401 || erro.status === 403) $('#renovar').hidden = false;
+  } finally {
+    cadastroMedicamentoEmCurso = false; enviar.textContent = editando ? 'Salvar alterações' : 'Salvar medicamento'; atualizarRede(); atualizarBotaoVersao();
+  }
+});
+
+function abrirInativacaoMedicamento(medicamento) {
+  if (!sessao?.profissional.administrador) return;
+  medicamentoParaInativar = medicamento.id;
+  $('#nome-inativacao-medicamento').textContent = medicamento.nome;
+  $('#erro-inativacao-medicamento').hidden = true;
+  atualizarRede(); $('#inativacao-medicamento').showModal();
+}
+$('#cancelar-inativacao-medicamento').addEventListener('click', () => $('#inativacao-medicamento').close());
+$('#inativacao-medicamento').addEventListener('cancel', evento => { if (cadastroMedicamentoEmCurso) evento.preventDefault(); });
+$('#confirmar-inativacao-medicamento').addEventListener('click', async () => {
+  if (cadastroMedicamentoEmCurso || !medicamentoParaInativar) return;
+  cadastroMedicamentoEmCurso = true; atualizarRede(); atualizarBotaoVersao();
+  $('#erro-inativacao-medicamento').hidden = true;
+  try {
+    const catalogo = new CatalogoMedicamentos(banco, new ApiRemota(conexao, () => sessao), conexao, sessao.profissional);
+    const medicamento = await catalogo.inativar(medicamentoParaInativar);
+    await atualizar(); $('#inativacao-medicamento').close();
+    mensagem(`${medicamento.nome} inativado para novas seleções. Os atendimentos registrados foram mantidos.`);
+  } catch (erro) {
+    $('#erro-inativacao-medicamento').textContent = erro.message; $('#erro-inativacao-medicamento').hidden = false;
+    if (erro.status === 401 || erro.status === 403) $('#renovar').hidden = false;
+  } finally { cadastroMedicamentoEmCurso = false; atualizarRede(); atualizarBotaoVersao(); }
+});
 
 function editarAtendimento(id) {
   novaFicha();
@@ -324,9 +429,16 @@ function renderAtendimentos() {
 function renderCadastros() {
   preencherSelect($('#pessoa-existente'), [...estado.pessoas].sort((a, b) => a.nome.localeCompare(b.nome)).map(p => [p.id, p.nome]), 'Cadastrar nova pessoa');
   const corpo = $('#lista-medicamentos'); corpo.replaceChildren();
-  for (const med of estado.medicamentos) {
-    const linha = elemento('tr');
+  $('#acoes-catalogo-medicamentos').hidden = !sessao?.profissional.administrador;
+  for (const med of [...estado.medicamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))) {
+    const linha = elemento('tr'); linha.dataset.medicamentoId = med.id;
     for (const texto of [med.nome, med.apresentacao, med.unidade, med.ativo ? 'Ativo' : 'Inativo']) linha.append(elemento('td', texto));
+    if (sessao?.profissional.administrador) {
+      const td = elemento('td'), acoes = elemento('div', undefined, 'acoes-linha');
+      acoes.append(botao('Editar', () => abrirCadastroMedicamento(med)));
+      if (med.ativo) acoes.append(botao('Inativar', () => abrirInativacaoMedicamento(med)));
+      td.append(acoes); linha.append(td);
+    }
     corpo.append(linha);
   }
   $('#sem-medicamentos').hidden = estado.medicamentos.length > 0;
@@ -458,6 +570,7 @@ conexao.assinar(async online => {
 });
 
 async function iniciarSessao(novaSessao, restaurar = false) {
+  painelAuditoria.limpar();
   const anterior = sessao?.profissional.id;
   automatica?.parar();
   if (sincronizacao?.execucao) await sincronizacao.execucao.catch(() => {});
@@ -472,6 +585,9 @@ async function iniciarSessao(novaSessao, restaurar = false) {
   sessionStorage.setItem('mf-sessao', JSON.stringify(sessao));
   $('#acesso').hidden = true; $('#cliente').hidden = false; $('#sair').hidden = false; $('#renovar').hidden = true;
   $('#profissional').textContent = `${sessao.profissional.nome} · ${sessao.profissional.credencial}`;
+  document.querySelectorAll('[data-cadastro-medicamento]').forEach(el => { el.hidden = !sessao.profissional.administrador; });
+  $('[data-aba="auditoria"]').hidden = !sessao.profissional.administrador;
+  if (!sessao.profissional.administrador && $('[data-aba="auditoria"]').classList.contains('ativo')) abrirAba('cadastro');
   await atualizar();
   if (!restaurar && anterior !== sessao.profissional.id) novaFicha();
   if (restaurar) novaFicha();
@@ -520,6 +636,7 @@ $('#voltar-local').addEventListener('click', () => {
 $('#sair').addEventListener('click', () => {
   if (sincronizacao?.execucao) return;
   automatica?.parar();
+  painelAuditoria.limpar(); $('[data-aba="auditoria"]').hidden = true; abrirAba('cadastro');
   banco?.fechar(); banco = repositorio = sincronizacao = sessao = automatica = null;
   sessionStorage.removeItem('mf-sessao');
   $('#acesso').hidden = false; $('#cliente').hidden = true; $('#sair').hidden = true; $('#renovar').hidden = true;
@@ -535,6 +652,8 @@ ficha.addEventListener('change', evento => {
   errosServidor = errosServidor.filter(e => e.campo && e.campo !== caminhoCampo(evento.target));
   if (!$('#erros-ficha').hidden) revalidarFicha();
 });
+painelAuditoria = new PainelAuditoria($('#painel-auditoria'), new ApiRemota(conexao, () => sessao), conexao,
+  () => sessao?.profissional, erro => { if (erro.status === 401 || erro.status === 403) $('#renovar').hidden = false; }, atualizarRede);
 for (const nome of ['frequenciaCardiaca', 'frequenciaRespiratoria', 'pressaoSistolica', 'pressaoDiastolica']) campo(nome).max = '2147483647';
 atualizarRede(); preencherCores('VERDE'); novaFicha();
 $('#atualizar-app').addEventListener('click', async () => {

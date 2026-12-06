@@ -59,6 +59,11 @@
       "key": "fichaJson",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "medicamentoGestaoId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1281,6 +1286,198 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gestão de medicamentos (administrador)",
+      "description": "Grupo opcional. Faça login como administrador antes. Execute em ordem: cria um item fictício separado, corrige, inativa e reativa. Não envia e-mail.",
+      "item": [
+        {
+          "name": "1 - Criar item fictício para testar alterações",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicamento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicamento"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Medicamento fictício para edição\",\n  \"apresentacao\": \"Demonstração acadêmica\",\n  \"unidade\": \"unidade\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"medicamentoGestaoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 - Corrigir cadastro",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicamento/{{medicamentoGestaoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicamento",
+                "{{medicamentoGestaoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Medicamento fictício corrigido\",\n  \"apresentacao\": \"Demonstração acadêmica\",\n  \"unidade\": \"unidade\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Nome corrigido\", () => pm.expect(pm.response.json().nome).to.eql(\"Medicamento fictício corrigido\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 - Inativar sem apagar histórico",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/medicamento/{{medicamentoGestaoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicamento",
+                "{{medicamentoGestaoId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Inativo\", () => pm.expect(pm.response.json().ativo).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 - Reativar o mesmo item",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/medicamento/{{medicamentoGestaoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "medicamento",
+                "{{medicamentoGestaoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Medicamento fictício corrigido\",\n  \"apresentacao\": \"Demonstração acadêmica\",\n  \"unidade\": \"unidade\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ativo\", () => pm.expect(pm.response.json().ativo).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Java: consultar eventos offline (administrador)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auditoria/offline",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auditoria",
+            "offline"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status esperado: 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Lista de eventos\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
             ]
           }
         }

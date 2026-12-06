@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Documentação das APIs | MedicalField</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="vendor/swagger-ui.css">
+  <link rel="stylesheet" href="documentacao.css">
+</head>
+<body>
+  <header>
+    <div><strong>MedicalField</strong><span>Documentação Swagger / OpenAPI</span></div>
+    <label for="api">API
+      <select id="api">
+        <option value="java">Java · Cadastros e sincronização</option>
+        <option value="pdf">Python · Geração de PDF</option>
+        <option value="email">Node.js · Envio de e-mail</option>
+      </select>
+    </label>
+  </header>
+  <p class="aviso">Documentação para consulta. Para executar os testes, utilize o Postman ou a interface da aplicação.</p>
+  <main id="swagger-ui"></main>
+  <script src="vendor/swagger-ui-bundle.js"></script>
+  <script src="contratos.js"></script>
+  <script src="documentacao.js"></script>
+</body>
+</html>

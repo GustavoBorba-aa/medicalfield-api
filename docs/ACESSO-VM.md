@@ -18,7 +18,7 @@ O pacote usa o JAR já gerado em `target`. Quando houver alterações de código
 No PowerShell do Windows, na pasta do projeto do IntelliJ:
 
 ```powershell
-cd "C:\Users\gusta\Desktop\medical-api\medicalfield-api"
+cd "C:\Users\gusta\Desktop\medical-api"
 .\docs\deploy\atualizar-vm.ps1
 ```
 

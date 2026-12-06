@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#172b4d">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <title>MedicalField | Atendimento pré-hospitalar</title>
-  <link rel="stylesheet" href="./cores.css?v=20261127.3">
-  <link rel="stylesheet" href="./styles.css?v=20261127.3">
+  <link rel="stylesheet" href="./cores.css?v=20261130.3">
+  <link rel="stylesheet" href="./styles.css?v=20261130.3">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script type="module" src="./app.js?v=20261127.3"></script>
+  <script type="module" src="./app.js?v=20261130.3"></script>
 </head>
 <body>
   <header class="cabecalho">
@@ -45,6 +45,7 @@
         <button type="button" data-aba="registros">Atendimentos</button>
         <button type="button" data-aba="cadastros">Medicamentos e regras</button>
         <button type="button" data-aba="sync">Sincronização</button>
+        <button type="button" data-aba="auditoria" hidden>Auditoria</button>
       </nav>
 
       <section data-painel="cadastro">
@@ -69,7 +70,7 @@
             <label>Temperatura (°C)<input name="temperatura" type="number" min="0" step="0.01"></label>
             <label>Glicemia (mg/dL)<input name="glicemia" type="number" min="0" step="0.01"></label>
           </div></section>
-          <section class="cartao"><div class="titulo"><div><h2>Medicamentos administrados</h2><p class="ajuda">Adicione uma linha, busque pelo nome e selecione o medicamento recebido do servidor.</p></div><button id="adicionar-medicamento" type="button" class="secundario">Adicionar medicamento</button></div><p id="orientacao-medicamentos" class="ajuda" role="status" hidden></p><div id="medicamentos-atendimento"></div></section>
+          <section class="cartao"><div class="titulo"><div><h2>Medicamentos administrados</h2><p class="ajuda">Adicione uma linha para cada medicamento, busque pelo nome e selecione o item do catálogo.</p></div><div class="acoes-medicamentos"><button id="adicionar-medicamento" type="button" class="secundario">Adicionar à ficha</button><button type="button" class="secundario" data-cadastro-medicamento hidden>Cadastrar novo medicamento</button></div></div><p id="orientacao-medicamentos" class="ajuda" role="status" hidden></p><div id="medicamentos-atendimento"></div></section>
           <footer class="salvar"><p id="orientacao-salvar">O registro será salvo neste dispositivo e enviado quando houver conexão.</p><button type="submit">Salvar atendimento</button></footer>
         </form>
       </section>
@@ -77,7 +78,8 @@
       <section data-painel="registros" hidden><div class="titulo"><div><p class="sobretitulo">HISTÓRICO LOCAL</p><h1>Atendimentos</h1></div><button type="button" id="novo-na-lista">Novo atendimento</button></div><div class="cartao tabela"><table><thead><tr><th>Pessoa</th><th>Data e hora</th><th>Triagem</th><th>Envio</th><th>Ações</th></tr></thead><tbody id="lista-atendimentos"></tbody></table><p id="sem-atendimentos" class="vazio">Nenhum atendimento neste dispositivo. Registre um atendimento ou receba os dados do servidor.</p></div></section>
 
       <section data-painel="cadastros" hidden><div class="titulo"><div><p class="sobretitulo">CONSULTA EM CAMPO</p><h1>Medicamentos e regras</h1></div><button type="button" id="atualizar-cadastros" class="secundario">Atualizar cadastros</button></div>
-        <section class="cartao tabela"><h2>Medicamentos</h2><table><thead><tr><th>Nome</th><th>Apresentação</th><th>Unidade</th><th>Situação</th></tr></thead><tbody id="lista-medicamentos"></tbody></table><p id="sem-medicamentos" class="vazio">Nenhum medicamento recebido. Atualize os cadastros enquanto estiver online.</p></section>
+        <p class="acoes-medicamentos"><button type="button" class="secundario" data-cadastro-medicamento hidden>Cadastrar novo medicamento</button></p>
+        <section class="cartao tabela"><h2>Medicamentos</h2><table><thead><tr><th>Nome</th><th>Apresentação</th><th>Unidade</th><th>Situação</th><th id="acoes-catalogo-medicamentos" hidden>Ações</th></tr></thead><tbody id="lista-medicamentos"></tbody></table><p id="sem-medicamentos" class="vazio">Nenhum medicamento recebido. Atualize os cadastros enquanto estiver online.</p></section>
         <section class="cartao"><h2>Regras de apoio</h2><div id="lista-regras"></div></section>
       </section>
 
@@ -86,8 +88,46 @@
         <div id="fila-operacoes"></div><p id="fila-vazia" class="cartao vazio">Nenhuma operação pendente de envio.</p>
         <p id="logs-pendentes" class="ajuda"></p>
       </section>
-      <footer class="rodape"><span id="estado-offline">Preparando disponibilidade offline…</span><a href="/portal" target="_blank" rel="noopener">Portal administrativo</a></footer>
+      <section id="painel-auditoria" data-painel="auditoria" hidden>
+        <div class="titulo"><div><p class="sobretitulo">ACESSO ADMINISTRATIVO</p><h1>Auditoria</h1></div><button id="atualizar-auditoria" type="button">Atualizar logs</button></div>
+        <p class="ajuda">Consulte os registros mais recentes do servidor. A consulta exige internet e não altera os registros.</p>
+        <p id="rede-auditoria" class="ajuda" role="status" hidden>Sem conexão. Conecte-se para consultar os logs do servidor.</p>
+        <div class="cartao">
+          <div class="filtros-auditoria">
+            <label>Tipo de registro<select id="tipo-auditoria"><option value="acessos">Acessos às APIs</option><option value="offline">Eventos offline sincronizados</option><option value="alteracoes">Alterações de dados</option></select></label>
+            <label id="filtro-servico-auditoria">API<select id="servico-auditoria"><option value="">Todas as APIs</option><option value="java">Java</option><option value="python">Python (PDF)</option><option value="node">Node.js (e-mail)</option></select></label>
+            <label id="filtro-status-auditoria">Resultado<select id="status-auditoria"><option value="">Todos</option><option value="erro">Erros (400 ou mais)</option><option value="sucesso">Respostas abaixo de 400</option></select></label>
+            <label>Pesquisar<input id="busca-auditoria" type="search" placeholder="Rota, IP ou profissional" autocomplete="off" maxlength="200"></label>
+          </div>
+          <p id="situacao-auditoria" class="ajuda" role="status" aria-live="polite"></p>
+          <p id="aviso-auditoria" class="erro-texto" role="status" hidden></p>
+          <p id="limite-auditoria" class="ajuda"></p>
+          <p class="ajuda">Em telas menores, deslize a tabela para ver todas as colunas.</p>
+          <div class="tabela" tabindex="0" role="region" aria-label="Tabela de auditoria com rolagem"><table aria-label="Registros de auditoria"><thead id="cabecalho-auditoria"></thead><tbody id="lista-auditoria"></tbody></table></div>
+          <p id="vazio-auditoria" class="vazio">Use Atualizar logs para consultar os registros.</p>
+          <div class="acoes"><button id="anterior-auditoria" type="button" class="secundario" hidden>Anterior</button><span id="pagina-auditoria" class="ajuda"></span><button id="proxima-auditoria" type="button" class="secundario" hidden>Próxima</button></div>
+        </div>
+      </section>
+      <footer class="rodape"><span id="estado-offline">Preparando disponibilidade offline neste navegador…</span><a href="/portal" target="_blank" rel="noopener">Portal administrativo</a></footer>
     </div>
+    <dialog id="cadastro-medicamento" aria-labelledby="titulo-cadastro-medicamento" aria-describedby="ajuda-cadastro-medicamento">
+      <form id="form-medicamento">
+        <h2 id="titulo-cadastro-medicamento">Cadastrar novo medicamento</h2>
+        <p id="ajuda-cadastro-medicamento" class="ajuda">O medicamento será salvo no catálogo do servidor e ficará disponível para seleção nas fichas. É necessário acesso administrativo e conexão.</p>
+        <p id="erro-cadastro-medicamento" class="erro-texto" role="alert" hidden></p>
+        <label>Nome do medicamento<input name="nome" required maxlength="150" autocomplete="off"></label>
+        <label>Apresentação<input name="apresentacao" required maxlength="150" autocomplete="off"></label>
+        <label>Unidade<input name="unidade" required maxlength="30" autocomplete="off"></label>
+        <label id="situacao-medicamento" class="opcao-medicamento" hidden><input name="ativo" type="checkbox" checked>Ativo no catálogo para novas seleções</label>
+        <div class="acoes"><button type="submit">Salvar medicamento</button><button id="cancelar-medicamento" type="button" class="secundario">Cancelar</button></div>
+      </form>
+    </dialog>
+    <dialog id="inativacao-medicamento" aria-labelledby="titulo-inativacao-medicamento">
+      <h2 id="titulo-inativacao-medicamento">Inativar medicamento?</h2>
+      <p id="nome-inativacao-medicamento"></p><p class="ajuda">O medicamento deixará de aparecer nas novas seleções após a atualização dos cadastros. Os atendimentos registrados serão mantidos. Para reativar, use Editar e marque Ativo no catálogo.</p>
+      <p id="erro-inativacao-medicamento" class="erro-texto" role="alert" hidden></p>
+      <div class="acoes"><button id="confirmar-inativacao-medicamento" type="button">Inativar medicamento</button><button id="cancelar-inativacao-medicamento" type="button" class="secundario">Cancelar</button></div>
+    </dialog>
   </main>
 </body>
 </html>

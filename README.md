@@ -1,5 +1,7 @@
 # MedicalField
 
+Documentação Swagger: abra [docs/swagger/index.html](docs/swagger/index.html) no navegador. [Guia e contratos OpenAPI](docs/SWAGGER.md).
+
 Projeto com três APIs autônomas: Java para cadastros, autenticação e sincronização; Python para geração de PDF; JavaScript/Node.js para envio de e-mail com anexo. O PostgreSQL central e os três serviços executam na VM da Univates. O aplicativo do socorrista usa IndexedDB no dispositivo para registrar dados offline.
 
 | Parte | Código | Acesso na VM |
@@ -11,7 +13,7 @@ Projeto com três APIs autônomas: Java para cadastros, autenticação e sincron
 
 O código Java continua nas camadas `entity`, `dto`, `repository`, `service` e `controller`. Comece lendo Pessoa, PessoaDTO, PessoaRepository, PessoaService e PessoaController, nessa ordem.
 
-No IntelliJ, abra diretamente `C:\Users\gusta\Desktop\medical-api\medicalfield-api`, a pasta que contém este `pom.xml`. A pasta externa `medical-api` apenas agrupa os arquivos; não é uma segunda API. As três APIs são organizadas neste mesmo repositório.
+No IntelliJ, abra diretamente `C:\Users\gusta\Desktop\medical-api`, a raiz do monorepo que contém este `pom.xml`, `src`, `servicos`, `docs` e o Git. As três APIs são organizadas neste mesmo repositório.
 
 Consulte o [desenho e as tecnologias](docs/ARQUITETURA.md), a [documentação das três APIs](docs/API-SERVICOS.md) e o [roteiro dos 17 passos](docs/ROTEIRO-APRESENTACAO.md).
 

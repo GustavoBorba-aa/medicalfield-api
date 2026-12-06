@@ -48,6 +48,8 @@ Se o token expirar, use **Renovar acesso** quando houver conexão. Os registros 
 
 ## Comprovações complementares
 
+- No aplicativo, entre como administrador e abra **Auditoria**, ao lado de Sincronização. Mostre os sete campos em **Acessos às APIs** e alterne o filtro de API para Java, Python e Node.js. Use **Atualizar logs** depois de uma nova ação. Os tipos **Eventos offline sincronizados** e **Alterações de dados** mostram os eventos recebidos e os valores anteriores/posteriores.
+
 - Postman: importar `docs/MedicalField.postman_collection.json`; login salva o token para os três serviços.
 - Confirmar 401 sem token nas três APIs e 403 ao consultar auditoria externa sem administrador.
 - Repetir criação com a mesma chave e verificar um único registro.

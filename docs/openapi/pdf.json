@@ -1,0 +1,743 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MedicalField — API Python",
+    "description": "Geração da ficha em PDF. Use o JWT obtido em POST /auth/login da API Java. A Java solicita o documento e recebe o arquivo; o serviço Python não envia e-mail.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/saude": {
+      "get": {
+        "tags": [
+          "Serviço"
+        ],
+        "summary": "Consultar saúde da API PDF",
+        "operationId": "saude_saude_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "example": {
+                  "servico": "pdf-api",
+                  "linguagem": "Python",
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviço de autenticação central indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "tags": [
+          "Auditoria"
+        ],
+        "summary": "Consultar acessos [ADMIN]",
+        "description": "Até 100 acessos recentes. Somente administrador.",
+        "operationId": "listar_auditoria_auditoria_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "data_hora": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "ip_cliente": {
+                        "type": "string"
+                      },
+                      "profissional_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "metodo": {
+                        "type": "string"
+                      },
+                      "rota": {
+                        "type": "string"
+                      },
+                      "status_code": {
+                        "type": "integer"
+                      },
+                      "duracao_ms": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviço de autenticação central indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Somente administrador."
+          }
+        }
+      }
+    },
+    "/documentos/ficha": {
+      "post": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Gerar ficha em PDF",
+        "description": "Recebe dados estruturados e retorna o PDF. Limite de 2 MB. Não envia e-mail.",
+        "operationId": "ficha_documentos_ficha_post",
+        "responses": {
+          "200": {
+            "description": "Arquivo PDF pronto para download.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Nome do arquivo de atendimento."
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviço de autenticação central indisponível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo maior que 2 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Campos da ficha inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Falha na geração do PDF.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "erro": {
+                      "type": "string"
+                    },
+                    "campos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "erro": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ficha"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://177.44.248.45/pdf-api",
+      "description": "VM da Univates"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "Administracao": {
+        "properties": {
+          "medicamento": {
+            "$ref": "#/components/schemas/Medicamento"
+          },
+          "dose": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Dose"
+          },
+          "unidade": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Unidade",
+            "type": "string"
+          },
+          "via": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Via",
+            "type": "string"
+          },
+          "administradoEm": {
+            "format": "date-time",
+            "title": "Administradoem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "medicamento",
+          "dose",
+          "unidade",
+          "via",
+          "administradoEm"
+        ],
+        "title": "Administracao",
+        "type": "object"
+      },
+      "Atendimento": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ocorridoEm": {
+            "format": "date-time",
+            "title": "Ocorridoem",
+            "type": "string"
+          },
+          "glasgow": {
+            "anyOf": [
+              {
+                "maximum": 15,
+                "minimum": 3,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Glasgow"
+          },
+          "protocoloTriagem": {
+            "pattern": "^(START|MANCHESTER)$",
+            "title": "Protocolotriagem",
+            "type": "string"
+          },
+          "classificacao": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Classificacao",
+            "type": "string"
+          },
+          "sinaisVitais": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sinaisvitais"
+          },
+          "observacoes": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Observacoes",
+            "type": "string"
+          },
+          "medicamentos": {
+            "items": {
+              "$ref": "#/components/schemas/Administracao"
+            },
+            "maxItems": 100,
+            "title": "Medicamentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ocorridoEm",
+          "protocoloTriagem",
+          "classificacao"
+        ],
+        "title": "Atendimento",
+        "type": "object"
+      },
+      "Medicamento": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "apresentacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Apresentacao"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "Medicamento",
+        "type": "object"
+      },
+      "Pessoa": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "documento": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Documento"
+          },
+          "dataNascimento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Datanascimento"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "Pessoa",
+        "type": "object"
+      },
+      "Profissional": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "credencial": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Credencial",
+            "type": "string"
+          },
+          "tipoCredencial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tipocredencial"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "credencial"
+        ],
+        "title": "Profissional",
+        "type": "object"
+      },
+      "Prontuario": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "alergias": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Alergias",
+            "type": "string"
+          },
+          "historico": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Historico",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Prontuario",
+        "type": "object"
+      },
+      "Ficha": {
+        "properties": {
+          "pessoa": {
+            "$ref": "#/components/schemas/Pessoa"
+          },
+          "prontuario": {
+            "$ref": "#/components/schemas/Prontuario"
+          },
+          "atendimento": {
+            "$ref": "#/components/schemas/Atendimento"
+          },
+          "profissional": {
+            "$ref": "#/components/schemas/Profissional"
+          }
+        },
+        "required": [
+          "pessoa",
+          "prontuario",
+          "atendimento",
+          "profissional"
+        ],
+        "title": "Ficha",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

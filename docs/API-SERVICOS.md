@@ -27,6 +27,8 @@ Todas as rotas de negócio e as rotas técnicas dos três serviços exigem auten
 | GET | `/atendimento/detalhe/{id}` | Um atendimento pelo seu identificador |
 | PUT | `/atendimento/{id}` | Alterar atendimento |
 | GET/POST | `/medicamento` | Consultar/cadastrar medicamento; cadastro exige administrador |
+| PUT | `/medicamento/{id}` | Corrigir nome, apresentação, unidade e, opcionalmente, `ativo`; exige administrador |
+| DELETE | `/medicamento/{id}` | Inativar no catálogo e devolver o registro com `ativo=false`; exige administrador |
 | GET/POST | `/profissional` | Consultar/cadastrar profissionais; cadastro exige administrador |
 | GET/POST | `/sync` | Receber dados e enviar a fila de operações offline |
 | POST | `/log` | Consolidar eventos locais sem duplicá-los |
@@ -38,6 +40,8 @@ POST/PUT clínicos e solicitação de e-mail usam `Idempotency-Key: UUID`. Repet
 O envio Java de e-mail recebe `{"destinatario":"destinatario@example.com"}`. A Java busca os dados autenticados, gera o documento e encaminha o anexo. A resposta de sucesso significa que o SMTP aceitou a mensagem, não comprovação de leitura ou entrega na caixa de entrada.
 
 O controle persistente do envio fica na API Node.js, que recebe a mesma `Idempotency-Key` em todas as tentativas. As chamadas remotas de PDF e SMTP ficam fora de transações Java, evitando manter conexões de banco ocupadas durante a comunicação HTTP. O portal pagina suas consultas em grupos de 20 registros; as rotas REST e o snapshot de sincronização preservam os contratos documentados.
+
+No catálogo de medicamentos, `DELETE /medicamento/{id}` faz inativação lógica, com resposta 200 e o registro atualizado. As referências dos atendimentos são preservadas. `PUT /medicamento/{id}` recebe nome, apresentação e unidade; `ativo` é opcional e, quando omitido, mantém a situação atual. Use `ativo=true` para reativar. Edição e inativação registram o profissional e os valores anterior/posterior na auditoria. Novas administrações de itens inativos são recusadas; administrações históricas idênticas podem ser mantidas ao corrigir outros campos da ficha.
 
 ## Python: documentos
 
@@ -83,6 +87,14 @@ O remetente vem da configuração privada do servidor. O serviço aceita um dest
 A reserva da chave e do hash é persistida em `email_envio` no PostgreSQL. Os estados são PROCESSANDO, ENVIADO, FALHA e INCERTO. Um envio confirmado é reutilizado; um conteúdo diferente com a mesma chave gera 409. Quando a conexão cai após o SMTP possivelmente aceitar a mensagem, o serviço mantém INCERTO e bloqueia o reenvio automático para evitar duplicação. Consulte a caixa do destinatário e a auditoria antes de uma nova solicitação.
 
 ## Auditoria
+
+| Método | Rota | Conteúdo e acesso |
+|---|---|---|
+| GET | `/auditoria/acessos` | Últimos 200 acessos Java; administrador |
+| GET | `/auditoria/clinica` | Últimas 200 alterações de dados, com antes/depois; administrador |
+| GET | `/auditoria/offline` | Últimos 200 eventos locais já recebidos pelo servidor; administrador |
+
+A aba Auditoria do aplicativo consulta essas rotas e as auditorias das APIs externas. Os filtros e a paginação atuam sobre os registros recentes carregados; resultados administrativos não são persistidos no IndexedDB.
 
 A Java persiste os acessos em `log_acesso`. Python e Node.js usam `servico_log_acesso`, diferenciados pelo campo `servico`, e também escrevem metadados no journal dos respectivos serviços. Cada registro contém data/hora, IP, profissional autenticado, método, rota, status e duração em milissegundos. Acessos 401/403 e falhas de validação também são registrados. Não se registram tokens, senhas, corpo da ficha ou conteúdo do PDF nos logs de acesso.
 

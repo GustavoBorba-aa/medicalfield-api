@@ -81,9 +81,11 @@ async function ambienteWorker() {
 test('atualização guarda arquivos de uma única versão e espera a ação do usuário para ativar', async () => {
   const ambiente = await ambienteWorker();
   let pronta; ambiente.eventos.install({ waitUntil(p) { pronta = p; } }); await pronta;
-  assert.equal(ambiente.ativacoes, 0); assert.ok(ambiente.adicionados.some(url => url.endsWith('validacao.js?v=20261127.3')));
-  assert.ok(ambiente.adicionados.some(url => url.endsWith('cores.css?v=20261127.3')));
-  assert.ok(ambiente.adicionados.filter(url => /\.(js|css)(\?|$)/.test(url)).every(url => url.endsWith('?v=20261127.3')));
+  assert.equal(ambiente.ativacoes, 0); assert.ok(ambiente.adicionados.some(url => url.endsWith('validacao.js?v=20261130.3')));
+  assert.ok(ambiente.adicionados.some(url => url.endsWith('cores.css?v=20261130.3')));
+  assert.ok(ambiente.adicionados.some(url => url.endsWith('catalogo-medicamentos.js?v=20261130.3')));
+  assert.ok(ambiente.adicionados.some(url => url.endsWith('auditoria.js?v=20261130.3')));
+  assert.ok(ambiente.adicionados.filter(url => /\.(js|css)(\?|$)/.test(url)).every(url => url.endsWith('?v=20261130.3')));
   ambiente.eventos.message({ data: { tipo: 'ATIVAR_ATUALIZACAO' }, waitUntil(p) { pronta = p; } }); await pronta;
   assert.equal(ambiente.ativacoes, 1);
 });

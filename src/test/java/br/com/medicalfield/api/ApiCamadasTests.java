@@ -366,6 +366,100 @@ class ApiCamadasTests {
         assertEquals(1, atendimentos.count());
     }
 
+    @Test void cadastroDeMedicamentoExigeAdminValidaDadosEApareceNaSincronizacao() throws Exception {
+        UUID id = UUID.randomUUID();
+        var dados = Map.of("id", id, "nome", "Novo medicamento fictício", "apresentacao", "Demonstração", "unidade", "unidade");
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(dados))).andExpect(status().isForbidden());
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(Map.of("nome", " ", "apresentacao", "Demonstração", "unidade", "unidade"))))
+            .andExpect(status().isBadRequest()).andExpect(content().string(org.hamcrest.Matchers.containsString("Informe o nome")));
+        assertEquals(0, medicamentos.count());
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(dados))).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(id.toString()))
+            .andExpect(jsonPath("$.ativo").value(true));
+        mvc.perform(get("/sync").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.medicamentos[0].id").value(id.toString()));
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(dados))).andExpect(status().isConflict());
+        assertEquals(1, medicamentos.count());
+    }
+
+    @Test void administradorCorrigeInativaEReativaCatalogoComAuditoria() throws Exception {
+        UUID id = UUID.randomUUID();
+        var dados = new LinkedHashMap<String, Object>(Map.of("id", id, "nome", "Nome fictício com erro", "apresentacao", "Demonstração", "unidade", "unidade"));
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isCreated());
+        dados.put("nome", "Nome fictício corrigido");
+        mvc.perform(put("/medicamento/" + id).header("Authorization", "Bearer " + token).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/medicamento/" + id).header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        mvc.perform(put("/medicamento/" + id).header("Authorization", "Bearer " + tokenAdmin).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Nome fictício corrigido")).andExpect(jsonPath("$.id").value(id.toString()));
+        for (int i = 0; i < 2; i++) mvc.perform(delete("/medicamento/" + id).header("Authorization", "Bearer " + tokenAdmin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.ativo").value(false));
+        assertEquals(1, medicamentos.count());
+        mvc.perform(get("/sync").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.medicamentos[0].ativo").value(false));
+        assertEquals(2, auditorias.findAll().stream().filter(a -> "MEDICAMENTO".equals(a.getTipo())).count());
+        dados.put("ativo", true);
+        mvc.perform(put("/medicamento/" + id).header("Authorization", "Bearer " + tokenAdmin).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.ativo").value(true));
+        assertEquals(3, auditorias.findAll().stream().filter(a -> "MEDICAMENTO".equals(a.getTipo())).count());
+    }
+
+    @Test void edicaoDeMedicamentoInvalidaNaoAlteraCadastro() throws Exception {
+        Medicamento med = new Medicamento(); med.setNome("Cadastro fictício"); med.setApresentacao("Demonstração"); med.setUnidade("unidade");
+        medicamentos.saveAndFlush(med);
+        var dados = new LinkedHashMap<String, Object>(Map.of("id", med.getId(), "nome", "Nome alterado", "apresentacao", "Demonstração", "unidade", ""));
+        mvc.perform(put("/medicamento/" + med.getId()).header("Authorization", "Bearer " + tokenAdmin).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isBadRequest());
+        dados.put("unidade", "unidade"); dados.put("id", UUID.randomUUID());
+        mvc.perform(put("/medicamento/" + med.getId()).header("Authorization", "Bearer " + tokenAdmin).contentType("application/json").content(corpo(dados)))
+            .andExpect(status().isBadRequest());
+        mvc.perform(delete("/medicamento/" + UUID.randomUUID()).header("Authorization", "Bearer " + tokenAdmin)).andExpect(status().isNotFound());
+        assertEquals("Cadastro fictício", medicamentos.findById(med.getId()).orElseThrow().getNome());
+    }
+
+    @Test void medicamentoInativoMantemAdministracaoHistoricaMasNaoAceitaNova() throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(post("/medicamento").header("Authorization", "Bearer " + tokenAdmin).contentType("application/json")
+            .content(corpo(Map.of("id", id, "nome", "Medicamento fictício histórico", "apresentacao", "Demonstração", "unidade", "unidade"))))
+            .andExpect(status().isCreated());
+        var dados = criarProntuario();
+        var administracao = Map.of("medicamentoId", id, "dose", "0.125", "unidade", "unidade", "via", "DEMONSTRACAO", "administradoEm", "2026-11-10T12:00:00Z");
+        dados.put("medicamentos", List.of(administracao));
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token).header("Idempotency-Key", UUID.randomUUID())
+            .contentType("application/json").content(corpo(dados))).andExpect(status().isCreated());
+        UUID atendimento = (UUID) dados.get("id");
+        mvc.perform(delete("/medicamento/" + id).header("Authorization", "Bearer " + tokenAdmin)).andExpect(status().isOk());
+        dados.put("versao", 0); dados.put("observacoes", "Observação corrigida sem alterar a administração histórica");
+        mvc.perform(put("/atendimento/" + atendimento).header("Authorization", "Bearer " + token).header("Idempotency-Key", UUID.randomUUID())
+            .contentType("application/json").content(corpo(dados))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.medicamentos[0].dose").value(0.125)).andExpect(jsonPath("$.medicamentos[0].medicamento.ativo").value(false));
+        dados.put("id", UUID.randomUUID());
+        mvc.perform(post("/atendimento").header("Authorization", "Bearer " + token).header("Idempotency-Key", UUID.randomUUID())
+            .contentType("application/json").content(corpo(dados))).andExpect(status().isUnprocessableEntity());
+        dados.put("id", atendimento); dados.put("versao", 1); dados.put("medicamentos", List.of(administracao, administracao));
+        mvc.perform(put("/atendimento/" + atendimento).header("Authorization", "Bearer " + token).header("Idempotency-Key", UUID.randomUUID())
+            .contentType("application/json").content(corpo(dados))).andExpect(status().isUnprocessableEntity());
+        assertEquals(1, atendimentos.count());
+        mvc.perform(get("/atendimento/detalhe/" + atendimento).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.medicamentos.length()").value(1));
+    }
+
+    @Test void auditoriaOfflineExigeAdministradorEListaEventosSincronizados() throws Exception {
+        UUID evento = UUID.randomUUID();
+        mvc.perform(get("/auditoria/offline")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/auditoria/offline").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        mvc.perform(post("/log").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content(corpo(Map.of("eventos", List.of(Map.of("eventoId", evento, "ocorridoEm", "2026-11-30T10:00:00Z", "acao", "REDE_OFFLINE"))))))
+            .andExpect(status().isOk());
+        mvc.perform(get("/auditoria/offline").header("Authorization", "Bearer " + tokenAdmin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].eventoId").value(evento.toString())).andExpect(jsonPath("$[0].acao").value("REDE_OFFLINE"))
+            .andExpect(jsonPath("$[0].recebidoEm").isNotEmpty()).andExpect(jsonPath("$[0].profissionalId").isNotEmpty());
+    }
+
     @Test void novaRegraNoBancoApareceNoSnapshot() throws Exception {
         RegraSeguranca regra = new RegraSeguranca();
         regra.setCodigo("REGRA-DEMONSTRACAO-" + UUID.randomUUID());

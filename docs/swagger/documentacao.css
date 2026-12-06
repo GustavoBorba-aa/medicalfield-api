@@ -1,0 +1,14 @@
+body{margin:0;background:#f7f5ef;font-family:Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:22px max(24px,calc((100vw - 1460px)/2));background:#172b4d;color:#fff;border-bottom:4px solid #f2b544}
+header strong{display:block;font-size:26px;line-height:1.3}
+header span{display:block;margin-top:5px;font-size:15px}
+header label{display:flex;align-items:center;gap:12px;font-weight:bold}
+header select{max-width:100%;padding:12px;border:1px solid #f2b544;border-radius:5px;background:#f7f5ef;color:#172b4d;font:inherit}
+select:focus-visible{outline:3px solid #f2b544;outline-offset:3px}
+.aviso{max-width:1412px;margin:20px auto;padding:0 24px;color:#172b4d;line-height:1.5}
+.swagger-ui .wrapper{max-width:1460px}
+.swagger-ui .info{margin:28px 0}
+.swagger-ui .info .title{color:#172b4d}
+.swagger-ui .scheme-container{background:#fff;box-shadow:none}
+.swagger-ui .auth-wrapper{display:none}
+@media(max-width:600px){header{padding:18px}header label{align-items:flex-start;flex-direction:column;width:100%}header select{width:100%;font-size:14px}.swagger-ui .info .title{font-size:25px}}

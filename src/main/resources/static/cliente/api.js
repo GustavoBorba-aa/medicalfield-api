@@ -37,6 +37,15 @@ export class ApiRemota {
   }
   entrar(credencial, senha) { return this.pedir('/auth/login', { metodo: 'POST', publico: true, dados: { credencial, senha } }); }
   profissional() { return this.pedir('/auth/me'); }
+  auditoria(fonte) {
+    const rotas = { java: '/auditoria/acessos', python: '/pdf-api/auditoria', node: '/email-api/auditoria', offline: '/auditoria/offline', alteracoes: '/auditoria/clinica' };
+    if (!Object.hasOwn(rotas, fonte)) throw new ErroApi('Tipo de auditoria inválido.');
+    return this.pedir(rotas[fonte]);
+  }
+  medicamentos() { return this.pedir('/medicamento'); }
+  cadastrarMedicamento(dados) { return this.pedir('/medicamento', { metodo: 'POST', dados }); }
+  editarMedicamento(id, dados) { return this.pedir(`/medicamento/${encodeURIComponent(id)}`, { metodo: 'PUT', dados }); }
+  inativarMedicamento(id) { return this.pedir(`/medicamento/${encodeURIComponent(id)}`, { metodo: 'DELETE' }); }
   receber() { return this.pedir('/sync'); }
   enviar(operacao) {
     const { operacaoId, id, tipo, acao, versaoBase, dados } = operacao;

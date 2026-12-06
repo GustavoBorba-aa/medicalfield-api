@@ -1,4 +1,4 @@
-import { enfileirar, registrarLog } from './modelo.js?v=20261127.3';
+import { enfileirar, registrarLog } from './modelo.js?v=20261130.3';
 
 export class RepositorioAtendimentos {
   constructor(banco) { this.banco = banco; }

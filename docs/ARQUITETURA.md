@@ -2,6 +2,19 @@
 
 ![Arquitetura MedicalField](ARQUITETURA.svg)
 
+Versões para apresentação: [imagem em alta resolução](ARQUITETURA.png) e [desenho vetorial editável](ARQUITETURA.svg).
+
+## Como ler o desenho
+
+- **Ambulância e socorrista:** representam o atendimento em campo. O aplicativo grava no IndexedDB do aparelho quando está sem conexão.
+- **Servidor na VM:** a Java recebe a sincronização, atende as consultas do portal e grava no PostgreSQL.
+- **Documento e serviço de e-mail:** a Python gera o PDF e o devolve à Java; a Java encaminha o arquivo à API JavaScript/Node.js para envio por e-mail.
+- **Portal e destinatário:** o administrador consulta os atendimentos no portal; o paciente ou familiar recebe a ficha por e-mail.
+
+As ligações numeradas mostram a geração e o envio da ficha: **1)** Java envia os dados para Python; **2)** Python devolve o PDF à Java, destacado pela seta amarela; **3)** Java encaminha o PDF e o destinatário à Node.js.
+
+A ilustração apresenta o fluxo principal. Os detalhes de HTTPS/Caddy, autenticação, logs e tecnologias estão descritos a seguir. Aplicativo, portal e Postman usam a entrada HTTPS. O portal autentica por sessão com CSRF; as APIs validam tokens JWT RS256. O systemd mantém os serviços sem depender de uma sessão SSH aberta.
+
 ## Componentes executados
 
 | Componente | Tecnologia | Responsabilidade |

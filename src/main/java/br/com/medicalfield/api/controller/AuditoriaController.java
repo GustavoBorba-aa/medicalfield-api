@@ -12,8 +12,12 @@ import br.com.medicalfield.api.repository.*;
 public class AuditoriaController {
     private final LogAcessoRepository acessos;
     private final AuditoriaClinicaRepository alteracoes;
-    public AuditoriaController(LogAcessoRepository acessos, AuditoriaClinicaRepository alteracoes) { this.acessos = acessos; this.alteracoes = alteracoes; }
+    private final LogOfflineRepository offline;
+    public AuditoriaController(LogAcessoRepository acessos, AuditoriaClinicaRepository alteracoes, LogOfflineRepository offline) {
+        this.acessos = acessos; this.alteracoes = alteracoes; this.offline = offline;
+    }
     @GetMapping("/acessos") public List<LogAcesso> acessos() { return acessos.findTop200ByOrderByDataHoraDesc(); }
     @GetMapping("/clinica") public List<AuditoriaClinica> clinica() { return alteracoes.findTop200ByOrderByOcorridoEmDesc(); }
+    @GetMapping("/offline") public List<LogOffline> offline() { return offline.findTop200ByOrderByOcorridoEmDesc(); }
 }
 

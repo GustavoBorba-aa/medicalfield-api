@@ -57,15 +57,27 @@ public class AtendimentoService {
         atendimento.setOcorridoEm(dto.getOcorridoEm()); atendimento.setGlasgow(dto.getGlasgow());
         atendimento.setProtocoloTriagem(dto.getProtocoloTriagem()); atendimento.setClassificacao(dto.getClassificacao());
         atendimento.setSinaisVitais(dto.getSinaisVitais()); atendimento.setObservacoes(dto.getObservacoes());
+        var anteriores = new ArrayList<>(atendimento.getMedicamentos());
         atendimento.getMedicamentos().clear();
         for (MedicamentoAdministradoDTO item : dto.getMedicamentos()) {
             Medicamento medicamento = medicamentoService.buscar(item.getMedicamentoId());
-            if (!medicamento.getAtivo()) throw new RegraNegocioException(422, "Medicamento inativo");
+            if (!medicamento.getAtivo()) {
+                // Uma administração histórica pode ser mantida ao corrigir outros campos da ficha.
+                var anterior = anteriores.stream().filter(a -> mesmaAdministracao(a, item)).findFirst()
+                    .orElseThrow(() -> new RegraNegocioException(422, medicamento.getNome() + ": medicamento inativo para novas administrações."));
+                anteriores.remove(anterior);
+            }
             MedicamentoAdministrado administrado = new MedicamentoAdministrado();
             administrado.setMedicamento(medicamento); administrado.setDose(item.getDose()); administrado.setUnidade(item.getUnidade());
             administrado.setVia(item.getVia()); administrado.setAdministradoEm(item.getAdministradoEm());
             atendimento.getMedicamentos().add(administrado);
         }
+    }
+    private boolean mesmaAdministracao(MedicamentoAdministrado anterior, MedicamentoAdministradoDTO item) {
+        return anterior.getMedicamento().getId().equals(item.getMedicamentoId())
+            && anterior.getDose().compareTo(item.getDose()) == 0
+            && anterior.getUnidade().equals(item.getUnidade()) && anterior.getVia().equals(item.getVia())
+            && anterior.getAdministradoEm().equals(item.getAdministradoEm());
     }
 }
 
