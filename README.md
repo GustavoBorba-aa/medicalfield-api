@@ -21,14 +21,6 @@ Consulte o [desenho e as tecnologias](docs/ARQUITETURA.md), a [documentação da
 
 Para acompanhar o código, leia o [guia de estudo e demonstração](docs/GUIA-JAVA.md). A [documentação do banco](docs/BANCO-DE-DADOS.md) descreve as tabelas e relacionamentos.
 
-## Estudar em outro computador
-
-Entre na sua conta do GitHub e clone o repositório privado, ou baixe o ZIP pela opção **Code**. Abra no IntelliJ a pasta que contém este `pom.xml`.
-
-Para ler o código, comece pelo guia de estudo acima. Para compilar ou executar os testes, use JDK 21 e o Maven Wrapper incluído: `mvnw.cmd test` no Windows, ou `./mvnw test` no Linux/macOS. Os testes usam H2 e não precisam acessar o PostgreSQL da VM.
-
-Para executar a aplicação, configure seu próprio acesso ao PostgreSQL conforme a próxima seção. As senhas, chaves, dados do banco, configurações pessoais do IntelliJ e a pasta `target` não fazem parte do repositório.
-
 ## Executar no IntelliJ
 
 1. Abra a pasta que contém `pom.xml` e recarregue o Maven.
