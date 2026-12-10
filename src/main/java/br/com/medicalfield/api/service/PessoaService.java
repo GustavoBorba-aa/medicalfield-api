@@ -1,6 +1,7 @@
 package br.com.medicalfield.api.service;
 
 import java.util.*;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.com.medicalfield.api.dto.PessoaDTO;
@@ -14,13 +15,21 @@ public class PessoaService {
     private final PessoaRepository repository;
     private final AuditoriaService auditoria;
     private final ConflitoVersaoStrategy conflito;
+
     public PessoaService(PessoaRepository repository, AuditoriaService auditoria, ConflitoVersaoStrategy conflito) {
-        this.repository = repository; this.auditoria = auditoria; this.conflito = conflito;
+        this.repository = repository;
+        this.auditoria = auditoria;
+        this.conflito = conflito;
     }
-    public List<Pessoa> listar() { return repository.findAll(); }
+
+    public List<Pessoa> listar() {
+        return repository.findAll();
+    }
+
     public Pessoa buscar(UUID id) {
         return repository.findById(id).orElseThrow(() -> new RegraNegocioException(404, "Pessoa não encontrada"));
     }
+
     @Transactional
     public Pessoa criar(PessoaDTO dto) {
         Pessoa pessoa = new Pessoa();
@@ -31,6 +40,7 @@ public class PessoaService {
         auditoria.registrar("PESSOA", pessoa.getId(), null, pessoa);
         return pessoa;
     }
+
     @Transactional
     public Pessoa atualizar(UUID id, PessoaDTO dto) {
         Pessoa pessoa = buscar(id);
@@ -41,6 +51,7 @@ public class PessoaService {
         auditoria.registrar("PESSOA", id, anterior, pessoa);
         return pessoa;
     }
+
     private void preencher(Pessoa pessoa, PessoaDTO dto) {
         pessoa.setNome(dto.getNome().trim());
         pessoa.setDocumento(dto.getDocumento());

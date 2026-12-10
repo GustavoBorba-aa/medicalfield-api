@@ -2,6 +2,7 @@ package br.com.medicalfield.api.service;
 
 import java.util.*;
 import java.nio.charset.StandardCharsets;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,18 +15,29 @@ import br.com.medicalfield.api.exception.RegraNegocioException;
 public class ProfissionalService {
     private final ProfissionalRepository repository;
     private final PasswordEncoder passwordEncoder;
+
     public ProfissionalService(ProfissionalRepository repository, PasswordEncoder encoder) {
-        this.repository = repository; this.passwordEncoder = encoder;
+        this.repository = repository;
+        this.passwordEncoder = encoder;
     }
-    public List<Profissional> listar() { return repository.findAll(); }
+
+    public List<Profissional> listar() {
+        return repository.findAll();
+    }
+
     public Profissional buscar(UUID id) {
         return repository.findById(id).orElseThrow(() -> new RegraNegocioException(404, "Profissional não encontrado"));
     }
+
     public Profissional buscarPorCredencial(String credencial) {
         return repository.findByCredencial(normalizar(credencial))
-            .orElseThrow(() -> new RegraNegocioException(401, "Credencial ou senha inválida"));
+                .orElseThrow(() -> new RegraNegocioException(401, "Credencial ou senha inválida"));
     }
-    public static String normalizar(String credencial) { return credencial.trim().toUpperCase(Locale.ROOT); }
+
+    public static String normalizar(String credencial) {
+        return credencial.trim().toUpperCase(Locale.ROOT);
+    }
+
     @Transactional
     public Profissional criar(ProfissionalDTO dto) {
         if (dto.getSenha().getBytes(StandardCharsets.UTF_8).length > 72)

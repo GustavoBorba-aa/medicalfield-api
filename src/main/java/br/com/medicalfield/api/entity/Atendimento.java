@@ -2,6 +2,7 @@ package br.com.medicalfield.api.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
@@ -32,7 +33,7 @@ public class Atendimento {
     @Column(nullable = false)
     private Instant ocorridoEm;
 
-    
+
     private Integer glasgow;
 
     @Column(nullable = false)
@@ -51,50 +52,122 @@ public class Atendimento {
     @CollectionTable(name = "atendimento_medicamento", joinColumns = @JoinColumn(name = "atendimento_id"))
     private List<MedicamentoAdministrado> medicamentos = new ArrayList<>();
 
-    public Atendimento() {}
+    public Atendimento() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public Long getVersao() { return versao; }
-    public void setVersao(Long versao) { this.versao = versao; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public Instant getCriadoEm() { return criadoEm; }
-    public void setCriadoEm(Instant criadoEm) { this.criadoEm = criadoEm; }
+    public Long getVersao() {
+        return versao;
+    }
 
-    public Instant getAtualizadoEm() { return atualizadoEm; }
-    public void setAtualizadoEm(Instant atualizadoEm) { this.atualizadoEm = atualizadoEm; }
+    public void setVersao(Long versao) {
+        this.versao = versao;
+    }
 
-    public Prontuario getProntuario() { return prontuario; }
-    public void setProntuario(Prontuario prontuario) { this.prontuario = prontuario; }
+    public Instant getCriadoEm() {
+        return criadoEm;
+    }
 
-    public Profissional getProfissional() { return profissional; }
-    public void setProfissional(Profissional profissional) { this.profissional = profissional; }
+    public void setCriadoEm(Instant criadoEm) {
+        this.criadoEm = criadoEm;
+    }
 
-    public Instant getOcorridoEm() { return ocorridoEm; }
-    public void setOcorridoEm(Instant ocorridoEm) { this.ocorridoEm = ocorridoEm; }
+    public Instant getAtualizadoEm() {
+        return atualizadoEm;
+    }
 
-    public Integer getGlasgow() { return glasgow; }
-    public void setGlasgow(Integer glasgow) { this.glasgow = glasgow; }
+    public void setAtualizadoEm(Instant atualizadoEm) {
+        this.atualizadoEm = atualizadoEm;
+    }
 
-    public String getProtocoloTriagem() { return protocoloTriagem; }
-    public void setProtocoloTriagem(String protocoloTriagem) { this.protocoloTriagem = protocoloTriagem; }
+    public Prontuario getProntuario() {
+        return prontuario;
+    }
 
-    public String getClassificacao() { return classificacao; }
-    public void setClassificacao(String classificacao) { this.classificacao = classificacao; }
+    public void setProntuario(Prontuario prontuario) {
+        this.prontuario = prontuario;
+    }
 
-    public String getObservacoes() { return observacoes; }
-    public void setObservacoes(String observacoes) { this.observacoes = observacoes; }
+    public Profissional getProfissional() {
+        return profissional;
+    }
 
-    public SinaisVitais getSinaisVitais() { return sinaisVitais; }
-    public void setSinaisVitais(SinaisVitais sinaisVitais) { this.sinaisVitais = sinaisVitais; }
+    public void setProfissional(Profissional profissional) {
+        this.profissional = profissional;
+    }
 
-    public List<MedicamentoAdministrado> getMedicamentos() { return medicamentos; }
-    public void setMedicamentos(List<MedicamentoAdministrado> medicamentos) { this.medicamentos = medicamentos; }
+    public Instant getOcorridoEm() {
+        return ocorridoEm;
+    }
+
+    public void setOcorridoEm(Instant ocorridoEm) {
+        this.ocorridoEm = ocorridoEm;
+    }
+
+    public Integer getGlasgow() {
+        return glasgow;
+    }
+
+    public void setGlasgow(Integer glasgow) {
+        this.glasgow = glasgow;
+    }
+
+    public String getProtocoloTriagem() {
+        return protocoloTriagem;
+    }
+
+    public void setProtocoloTriagem(String protocoloTriagem) {
+        this.protocoloTriagem = protocoloTriagem;
+    }
+
+    public String getClassificacao() {
+        return classificacao;
+    }
+
+    public void setClassificacao(String classificacao) {
+        this.classificacao = classificacao;
+    }
+
+    public String getObservacoes() {
+        return observacoes;
+    }
+
+    public void setObservacoes(String observacoes) {
+        this.observacoes = observacoes;
+    }
+
+    public SinaisVitais getSinaisVitais() {
+        return sinaisVitais;
+    }
+
+    public void setSinaisVitais(SinaisVitais sinaisVitais) {
+        this.sinaisVitais = sinaisVitais;
+    }
+
+    public List<MedicamentoAdministrado> getMedicamentos() {
+        return medicamentos;
+    }
+
+    public void setMedicamentos(List<MedicamentoAdministrado> medicamentos) {
+        this.medicamentos = medicamentos;
+    }
 
     @PrePersist
-    public void antesDeCriar() { criadoEm = Instant.now(); atualizadoEm = criadoEm; }
+    public void antesDeCriar() {
+        criadoEm = Instant.now();
+        atualizadoEm = criadoEm;
+    }
+
     @PreUpdate
-    public void antesDeAtualizar() { atualizadoEm = Instant.now(); }
+    public void antesDeAtualizar() {
+        atualizadoEm = Instant.now();
+    }
 }
 

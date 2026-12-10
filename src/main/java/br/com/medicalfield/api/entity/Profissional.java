@@ -2,6 +2,7 @@ package br.com.medicalfield.api.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
@@ -31,28 +32,64 @@ public class Profissional {
     @Column(nullable = false)
     private boolean administrador = false;
 
-    public Profissional() {}
+    public Profissional() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public String getNome() { return nome; }
-    public void setNome(String nome) { this.nome = nome; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public String getTipoCredencial() { return tipoCredencial; }
-    public void setTipoCredencial(String tipoCredencial) { this.tipoCredencial = tipoCredencial; }
+    public String getNome() {
+        return nome;
+    }
 
-    public String getCredencial() { return credencial; }
-    public void setCredencial(String credencial) { this.credencial = credencial; }
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
 
-    public String getSenhaHash() { return senhaHash; }
-    public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
+    public String getTipoCredencial() {
+        return tipoCredencial;
+    }
 
-    public boolean getAtivo() { return ativo; }
-    public void setAtivo(boolean ativo) { this.ativo = ativo; }
+    public void setTipoCredencial(String tipoCredencial) {
+        this.tipoCredencial = tipoCredencial;
+    }
 
-    public boolean getAdministrador() { return administrador; }
-    public void setAdministrador(boolean administrador) { this.administrador = administrador; }
+    public String getCredencial() {
+        return credencial;
+    }
+
+    public void setCredencial(String credencial) {
+        this.credencial = credencial;
+    }
+
+    public String getSenhaHash() {
+        return senhaHash;
+    }
+
+    public void setSenhaHash(String senhaHash) {
+        this.senhaHash = senhaHash;
+    }
+
+    public boolean getAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(boolean ativo) {
+        this.ativo = ativo;
+    }
+
+    public boolean getAdministrador() {
+        return administrador;
+    }
+
+    public void setAdministrador(boolean administrador) {
+        this.administrador = administrador;
+    }
 
 
 }

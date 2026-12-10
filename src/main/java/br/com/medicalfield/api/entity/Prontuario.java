@@ -2,6 +2,7 @@ package br.com.medicalfield.api.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
@@ -31,32 +32,74 @@ public class Prontuario {
     @Column(nullable = false, length = 20000)
     private String historico;
 
-    public Prontuario() {}
+    public Prontuario() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public Long getVersao() { return versao; }
-    public void setVersao(Long versao) { this.versao = versao; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public Instant getCriadoEm() { return criadoEm; }
-    public void setCriadoEm(Instant criadoEm) { this.criadoEm = criadoEm; }
+    public Long getVersao() {
+        return versao;
+    }
 
-    public Instant getAtualizadoEm() { return atualizadoEm; }
-    public void setAtualizadoEm(Instant atualizadoEm) { this.atualizadoEm = atualizadoEm; }
+    public void setVersao(Long versao) {
+        this.versao = versao;
+    }
 
-    public Pessoa getPessoa() { return pessoa; }
-    public void setPessoa(Pessoa pessoa) { this.pessoa = pessoa; }
+    public Instant getCriadoEm() {
+        return criadoEm;
+    }
 
-    public String getAlergias() { return alergias; }
-    public void setAlergias(String alergias) { this.alergias = alergias; }
+    public void setCriadoEm(Instant criadoEm) {
+        this.criadoEm = criadoEm;
+    }
 
-    public String getHistorico() { return historico; }
-    public void setHistorico(String historico) { this.historico = historico; }
+    public Instant getAtualizadoEm() {
+        return atualizadoEm;
+    }
+
+    public void setAtualizadoEm(Instant atualizadoEm) {
+        this.atualizadoEm = atualizadoEm;
+    }
+
+    public Pessoa getPessoa() {
+        return pessoa;
+    }
+
+    public void setPessoa(Pessoa pessoa) {
+        this.pessoa = pessoa;
+    }
+
+    public String getAlergias() {
+        return alergias;
+    }
+
+    public void setAlergias(String alergias) {
+        this.alergias = alergias;
+    }
+
+    public String getHistorico() {
+        return historico;
+    }
+
+    public void setHistorico(String historico) {
+        this.historico = historico;
+    }
 
     @PrePersist
-    public void antesDeCriar() { criadoEm = Instant.now(); atualizadoEm = criadoEm; }
+    public void antesDeCriar() {
+        criadoEm = Instant.now();
+        atualizadoEm = criadoEm;
+    }
+
     @PreUpdate
-    public void antesDeAtualizar() { atualizadoEm = Instant.now(); }
+    public void antesDeAtualizar() {
+        atualizadoEm = Instant.now();
+    }
 }
 

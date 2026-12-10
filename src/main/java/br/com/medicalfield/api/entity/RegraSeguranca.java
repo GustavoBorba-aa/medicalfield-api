@@ -2,6 +2,7 @@ package br.com.medicalfield.api.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
@@ -18,28 +19,54 @@ public class RegraSeguranca {
     @Column(nullable = false, length = 10000)
     private String descricao;
 
-    
+
     private long versao = 1;
 
-    
+
     private boolean ativo = true;
 
-    public RegraSeguranca() {}
+    public RegraSeguranca() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public String getCodigo() { return codigo; }
-    public void setCodigo(String codigo) { this.codigo = codigo; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public String getDescricao() { return descricao; }
-    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public String getCodigo() {
+        return codigo;
+    }
 
-    public long getVersao() { return versao; }
-    public void setVersao(long versao) { this.versao = versao; }
+    public void setCodigo(String codigo) {
+        this.codigo = codigo;
+    }
 
-    public boolean getAtivo() { return ativo; }
-    public void setAtivo(boolean ativo) { this.ativo = ativo; }
+    public String getDescricao() {
+        return descricao;
+    }
+
+    public void setDescricao(String descricao) {
+        this.descricao = descricao;
+    }
+
+    public long getVersao() {
+        return versao;
+    }
+
+    public void setVersao(long versao) {
+        this.versao = versao;
+    }
+
+    public boolean getAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(boolean ativo) {
+        this.ativo = ativo;
+    }
 
 
 }

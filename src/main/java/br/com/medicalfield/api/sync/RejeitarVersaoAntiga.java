@@ -1,6 +1,7 @@
 package br.com.medicalfield.api.sync;
 
 import java.util.Objects;
+
 import org.springframework.stereotype.Component;
 import br.com.medicalfield.api.exception.RegraNegocioException;
 

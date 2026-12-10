@@ -1,6 +1,7 @@
 package br.com.medicalfield.api.service;
 
 import java.util.*;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,9 +15,13 @@ public class LogOfflineService {
     private final LogOfflineRepository repository;
     private final UsuarioAtual usuarioAtual;
     private final TransactionTemplate transaction;
+
     public LogOfflineService(LogOfflineRepository repository, UsuarioAtual atual, TransactionTemplate transaction) {
-        this.repository = repository; this.usuarioAtual = atual; this.transaction = transaction;
+        this.repository = repository;
+        this.usuarioAtual = atual;
+        this.transaction = transaction;
     }
+
     public int receber(LoteLogsDTO lote) {
         int recebidos = 0;
         UUID profissional = usuarioAtual.getId();
@@ -25,9 +30,12 @@ public class LogOfflineService {
                 Boolean inserido = transaction.execute(status -> {
                     if (repository.existsByProfissionalIdAndEventoId(profissional, dto.getEventoId())) return false;
                     LogOffline log = new LogOffline();
-                    log.setEventoId(dto.getEventoId()); log.setProfissionalId(profissional);
-                    log.setOcorridoEm(dto.getOcorridoEm()); log.setAcao(dto.getAcao());
-                    log.setEntidadeId(dto.getEntidadeId()); log.setDetalhe(dto.getDetalhe());
+                    log.setEventoId(dto.getEventoId());
+                    log.setProfissionalId(profissional);
+                    log.setOcorridoEm(dto.getOcorridoEm());
+                    log.setAcao(dto.getAcao());
+                    log.setEntidadeId(dto.getEntidadeId());
+                    log.setDetalhe(dto.getDetalhe());
                     repository.saveAndFlush(log);
                     return true;
                 });

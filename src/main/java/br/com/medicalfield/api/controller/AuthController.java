@@ -16,9 +16,14 @@ public class AuthController {
     private final ProfissionalService profissionalService;
     private final TokenService tokenService;
     private final UsuarioAtual usuarioAtual;
+
     public AuthController(AuthenticationManager manager, ProfissionalService service, TokenService tokens, UsuarioAtual atual) {
-        this.authenticationManager = manager; this.profissionalService = service; this.tokenService = tokens; this.usuarioAtual = atual;
+        this.authenticationManager = manager;
+        this.profissionalService = service;
+        this.tokenService = tokens;
+        this.usuarioAtual = atual;
     }
+
     @PostMapping("/login")
     public LoginResponseDTO login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
         authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(dto.getCredencial(), dto.getSenha()));
@@ -26,7 +31,15 @@ public class AuthController {
         request.setAttribute("professionalId", profissional.getId());
         return new LoginResponseDTO(tokenService.issue(profissional), tokenService.expiresInSeconds(), profissional);
     }
-    @GetMapping("/me") public Profissional me() { return usuarioAtual.getProfissional(); }
-    @GetMapping(value = "/public-key", produces = "text/plain") public String chavePublica() { return tokenService.publicPem(); }
+
+    @GetMapping("/me")
+    public Profissional me() {
+        return usuarioAtual.getProfissional();
+    }
+
+    @GetMapping(value = "/public-key", produces = "text/plain")
+    public String chavePublica() {
+        return tokenService.publicPem();
+    }
 }
 

@@ -6,8 +6,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class MedicalfieldApiApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(MedicalfieldApiApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(MedicalfieldApiApplication.class, args);
+    }
 
 }

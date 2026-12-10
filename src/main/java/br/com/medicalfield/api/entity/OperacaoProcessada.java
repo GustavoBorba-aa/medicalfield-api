@@ -2,6 +2,7 @@ package br.com.medicalfield.api.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
@@ -24,22 +25,48 @@ public class OperacaoProcessada {
     @Column(length = 200000)
     private String resposta;
 
-    public OperacaoProcessada() {}
+    public OperacaoProcessada() {
+    }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
+    public UUID getId() {
+        return id;
+    }
 
-    public UUID getProfissionalId() { return profissionalId; }
-    public void setProfissionalId(UUID profissionalId) { this.profissionalId = profissionalId; }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-    public UUID getChave() { return chave; }
-    public void setChave(UUID chave) { this.chave = chave; }
+    public UUID getProfissionalId() {
+        return profissionalId;
+    }
 
-    public String getHashRequisicao() { return hashRequisicao; }
-    public void setHashRequisicao(String hashRequisicao) { this.hashRequisicao = hashRequisicao; }
+    public void setProfissionalId(UUID profissionalId) {
+        this.profissionalId = profissionalId;
+    }
 
-    public String getResposta() { return resposta; }
-    public void setResposta(String resposta) { this.resposta = resposta; }
+    public UUID getChave() {
+        return chave;
+    }
+
+    public void setChave(UUID chave) {
+        this.chave = chave;
+    }
+
+    public String getHashRequisicao() {
+        return hashRequisicao;
+    }
+
+    public void setHashRequisicao(String hashRequisicao) {
+        this.hashRequisicao = hashRequisicao;
+    }
+
+    public String getResposta() {
+        return resposta;
+    }
+
+    public void setResposta(String resposta) {
+        this.resposta = resposta;
+    }
 
 
 }
